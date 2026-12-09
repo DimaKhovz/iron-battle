@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Железо — тестовый бой</title>
+<meta name="claude:search" content="Тестовый прототип фитнес-игры: телефон лежит на стопке блоков тренажёра, датчик движения считает повторы тяги, и каждый подъём бьёт противника, а медленное опускание держит щит. Тёмный экран боя с врагом, полосами здоровья, голосовыми подсказками и таблицей повторов после подхода.">
+<style>
+/* VOICE: короткие команды тренера-дрона, ночной подпольный зал
+   IDEA: боевой экран, который читается краем глаза с тренажёра
+   PICTURE: Пустой страж в плаще с горящими глазами, щит игрока перед ним
+   COLOUR and TYPE: почти чёрный, холодный голубой свет врага, золото удара, красный урон; Oswald + системный
+   LAYOUT: одна колонка под телефон: враг, фаза крупно, полосы, цифры */
+@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap');
+:root{--bg:#0b0d12;--panel:#151922;--line:#262c39;--ink:#eef1f6;--mute:#8c95a8;--cyan:#6fe3ff;--gold:#ffc23d;--red:#ff4d55;--green:#43d68f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 70% at 50% 10%,#18202e 0,var(--bg) 60%);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:Oswald,Impact,sans-serif;letter-spacing:.01em;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,8vw,46px)}h2{font-size:28px}
+.wrap{max-width:560px;margin:0 auto;padding:18px 16px 40px}
+section[hidden]{display:none!important}
+p{margin:.5em 0}.mute{color:var(--mute)}
+ol{padding-left:1.2em;margin:.6em 0}li{margin:.35em 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:14px 0}
+label{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0}
+select,input[type=number]{font:inherit;font-size:16px;background:#0e1118;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+button{font:600 17px/1 system-ui,sans-serif;border:0;border-radius:12px;min-height:48px;padding:0 18px;cursor:pointer;color:#111;background:var(--gold)}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:focus-visible,select:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>button{flex:1}
+.err{color:var(--red);font-weight:600}
+/* бой */
+.top{display:grid;gap:6px}
+.name{display:flex;justify-content:space-between;align-items:baseline}
+.name b{font-family:Oswald,sans-serif;font-size:22px}
+.bar{height:14px;background:#0a0c10;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.bar i{display:block;height:100%;width:100%;transition:width .35s ease}
+.hp i{background:linear-gradient(90deg,#c22d35,var(--red))}
+.sta i{background:linear-gradient(90deg,#2a8fb0,var(--cyan))}
+.me i{background:linear-gradient(90deg,#249a62,var(--green))}
+.sm{font-size:13px;color:var(--mute);display:flex;justify-content:space-between}
+.arena{position:relative;height:min(42vh,340px);margin:8px 0}
+#foe{position:absolute;inset:0;margin:auto;height:100%;width:auto;display:block;filter:drop-shadow(0 10px 30px #6fe3ff22)}
+#foe.hit{animation:hit .35s}
+#foe.dead{transition:opacity 1.2s,transform 1.2s;opacity:0;transform:translateY(30px) scale(.9)}
+@keyframes hit{0%{transform:translateX(0)}25%{transform:translateX(-14px) rotate(-3deg);filter:brightness(2.2)}60%{transform:translateX(10px)}100%{transform:none}}
+#shield{position:absolute;left:50%;bottom:4%;width:46%;transform:translateX(-50%) translateY(20%) scale(.8);opacity:0;transition:opacity .2s,transform .2s}
+#shield.on{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}
+#shield.bump{animation:bump .18s}
+#shield.broken{opacity:1;animation:crack .6s forwards}
+@keyframes bump{50%{transform:translateX(-50%) scale(.93);filter:brightness(1.8)}}
+@keyframes crack{0%{filter:brightness(2)}100%{opacity:0;transform:translateX(-50%) translateY(40%) rotate(14deg) scale(.8)}}
+.float{position:absolute;left:50%;top:30%;transform:translateX(-50%);font:700 40px Oswald,sans-serif;color:var(--gold);text-shadow:0 2px 12px #000;pointer-events:none;animation:up 1s forwards}
+.float.crit{color:#fff;font-size:54px;text-shadow:0 0 18px var(--gold)}
+.float.bad{color:var(--red)}
+@keyframes up{to{transform:translate(-50%,-70px);opacity:0}}
+.phase{text-align:center;font:700 clamp(34px,10vw,52px) Oswald,sans-serif;min-height:1.1em}
+.ph-up{color:var(--gold)}.ph-down{color:var(--cyan)}.ph-rest{color:var(--mute)}
+#callout{text-align:center;min-height:2.6em;font-size:18px;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stats div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center}
+.stats b{display:block;font:700 24px Oswald,sans-serif}
+.stats span{font-size:12px;color:var(--mute)}
+canvas#spark{width:100%;height:60px;display:block;background:#0a0c10;border:1px solid var(--line);border-radius:10px}
+details{margin-top:14px}summary{cursor:pointer;color:var(--mute);padding:8px 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{color:var(--mute);font-weight:500}
+td:first-child,th:first-child{text-align:left}
+textarea{width:100%;height:120px;background:#0a0c10;color:var(--mute);border:1px solid var(--line);border-radius:10px;font:12px monospace;padding:8px}
+.timer{font:700 64px Oswald,sans-serif;text-align:center;color:var(--cyan)}
+@media (prefers-reduced-motion:reduce){#foe.hit,#shield.bump,.float{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<section id="start">
+  <h1>Железо: тестовый бой</h1>
+  <p class="mute">Тяга верхнего блока против Пустого стража. Подъём бьёт врага, медленное опускание держит щит.</p>
+  <div class="card">
+    <ol>
+      <li>Положи телефон на <b>верхний блок</b> стопки, экраном вверх. Лучше прижми резинкой или скотчем, чтобы не соскользнул.</li>
+      <li>Включи звук: подсказки будут голосом, на экран можно не смотреть.</li>
+      <li>Нажми «В бой» и <b>2 секунды не трогай</b> тренажёр (настройка датчика).</li>
+      <li>Тяни. Вниз (блоки вверх) — удар. Отпускай <b>медленно, 2–3 секунды</b> — щит, враг бьёт в него и выдыхается.</li>
+    </ol>
+  </div>
+  <div class="card">
+    <label>Где телефон
+      <select id="place"><option value="stack">на блоках</option><option value="arm">на руке / предплечье</option></select>
+    </label>
+    <label>Сколько повторов ты обычно делаешь
+      <select id="target"><option>8</option><option selected>10</option><option>12</option><option>15</option></select>
+    </label>
+    <label>Голос <select id="voice"><option value="1">включён</option><option value="0">выключен</option></select></label>
+  </div>
+  <p id="startErr" class="err"></p>
+  <div class="row"><button id="go">В бой</button></div>
+  <p class="mute" style="font-size:14px">Враг не падает, пока ты не выложился: игра ждёт, когда скорость подъёма упадёт (признак близости к отказу).</p>
+</section>
+
+<section id="battle" hidden>
+  <div class="top">
+    <div class="name"><b>Пустой страж</b><span class="sm" id="hpTxt"></span></div>
+    <div class="bar hp"><i id="hpBar"></i></div>
+    <div class="sm"><span>выносливость врага</span><span id="staTxt"></span></div>
+    <div class="bar sta"><i id="staBar"></i></div>
+  </div>
+  <div class="arena" id="arena">
+    <svg id="foe" viewBox="0 0 200 220" aria-label="Пустой страж">
+      <defs>
+        <radialGradient id="gl"><stop offset="0" stop-color="#bff4ff"/><stop offset=".4" stop-color="#6fe3ff"/><stop offset="1" stop-color="#6fe3ff" stop-opacity="0"/></radialGradient>
+        <linearGradient id="ck" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#46506a"/><stop offset="1" stop-color="#11141c"/></linearGradient>
+        <linearGradient id="bl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6c7890"/><stop offset="1" stop-color="#dfe6f3"/></linearGradient>
+      </defs>
+      <ellipse cx="100" cy="210" rx="74" ry="7" fill="#000" opacity=".6"/>
+      <path d="M150 128 L192 52 L198 56 L160 134 Z" fill="url(#bl)"/>
+      <path d="M100 14 C58 14 42 58 42 92 L26 206 L174 206 L158 92 C158 58 142 14 100 14Z" fill="url(#ck)"/>
+      <path d="M100 14 C70 22 60 60 62 92 L50 206 L70 206 Z" fill="#fff" opacity=".05"/>
+      <path d="M100 38 C72 38 64 64 64 88 C64 114 82 126 100 126 C118 126 136 114 136 88 C136 64 128 38 100 38Z" fill="#05060a"/>
+      <circle cx="85" cy="86" r="16" fill="url(#gl)" opacity=".85"/><circle cx="115" cy="86" r="16" fill="url(#gl)" opacity=".85"/>
+      <circle cx="85" cy="86" r="3.5" fill="#fff"/><circle cx="115" cy="86" r="3.5" fill="#fff"/>
+      <path d="M58 150 Q100 166 142 150" stroke="#6fe3ff" stroke-width="2" fill="none" opacity=".35"/>
+    </svg>
+    <svg id="shield" viewBox="0 0 120 90" aria-hidden="true">
+      <path d="M60 4 L112 18 L104 58 Q86 82 60 88 Q34 82 16 58 L8 18 Z" fill="#1b5f78" stroke="#6fe3ff" stroke-width="4" opacity=".9"/>
+      <path d="M60 14 L100 25 L94 56 Q80 74 60 79 Z" fill="#fff" opacity=".12"/>
+    </svg>
+  </div>
+  <div id="phase" class="phase ph-rest">ГОТОВЬСЯ</div>
+  <div id="callout"></div>
+  <div class="sm"><span>твоё здоровье</span><span id="meTxt"></span></div>
+  <div class="bar me"><i id="meBar"></i></div>
+  <div class="stats">
+    <div><b id="sReps">0</b><span>повторы</span></div>
+    <div><b id="sCombo">0</b><span>комбо</span></div>
+    <div><b id="sEcc">–</b><span>негатив, с</span></div>
+    <div><b id="sLoss">–</b><span>падение скор.</span></div>
+  </div>
+  <canvas id="spark"></canvas>
+  <div class="row" style="margin-top:12px"><button class="ghost" id="stop">Закончить подход</button></div>
+  <details id="simBox">
+    <summary>Тест без датчика (симуляция)</summary>
+    <div class="row">
+      <button class="ghost" data-sim="good">Хороший повтор</button>
+      <button class="ghost" data-sim="fast">Бросил вес</button>
+      <button class="ghost" data-sim="grind">Тяжёлый, у отказа</button>
+      <button class="ghost" data-sim="partial">Недоповтор</button>
+    </div>
+  </details>
+</section>
+
+<section id="end" hidden>
+  <h2 id="endTitle"></h2>
+  <p id="endText"></p>
+  <div class="card"><div class="sm"><span>отдых до следующего подхода</span></div><div class="timer" id="timer">2:00</div></div>
+  <div class="card scroll"><table id="tbl"></table></div>
+  <div class="row"><button id="again">Следующий бой</button><button class="ghost" id="copy">Скопировать лог</button></div>
+  <p class="mute" style="font-size:14px">Лог — сырые данные подхода. Пришли его в чат, по нему настроим точность.</p>
+  <textarea id="logBox" readonly></textarea>
+</section>
+
+</div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const S={place:'stack',target:10,voice:true};
+const T_UP=0.12,T_DN=0.06,QUIET=0.15;
+let st=null,ac=null,wake=null,gotMotion=false,lastSay=0,restIv=null,simQ=[],simIv=null;
+const M={bias:0,cal:[],calibrating:false,v:0,pos:0,quiet:0,avf:0,lastT:0,sim:false};
+
+function beep(f,d,type,vol){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(vol||.3,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}
+const sfx={hit:()=>{beep(150,.25,'square',.4);beep(80,.35,'sawtooth',.3)},shield:()=>beep(540,.14,'triangle',.4),
+  broken:()=>{beep(220,.5,'sawtooth',.45);beep(110,.6,'square',.3)},crit:()=>{beep(880,.1,'square',.3);setTimeout(()=>beep(1320,.25,'square',.3),90)},
+  win:()=>[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.35,'triangle',.4),i*150))};
+function say(t,force){$('#callout').textContent=t;if(!S.voice||!('speechSynthesis' in window))return;const n=performance.now();if(!force&&n-lastSay<1500)return;lastSay=n;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ru-RU';u.rate=1.15;speechSynthesis.speak(u)}catch(e){}}
+function setPhase(txt,cls){const p=$('#phase');p.textContent=txt;p.className='phase '+cls}
+function show(id){for(const s of ['start','battle','end'])$('#'+s).hidden=s!==id}
+const r2=x=>Math.round(x*100)/100;
+
+function newBattle(){
+  const hp=S.target*12;
+  st={hp,hpMax:hp,sta:100,php:100,reps:0,combo:0,best:0,maxAmp:0,fatigued:false,phase:'rest',cur:null,log:[],raw:[],t0:performance.now()/1000,lastRep:performance.now()/1000,over:false};
+  M.v=0;M.pos=0;M.quiet=0;M.avf=0;spark.length=0;render();
+}
+function render(){
+  $('#hpBar').style.width=(100*st.hp/st.hpMax)+'%';$('#hpTxt').textContent=Math.ceil(st.hp)+' / '+st.hpMax;
+  $('#staBar').style.width=st.sta+'%';$('#staTxt').textContent=st.sta<=0?'выдохся!':Math.round(st.sta)+'%';
+  $('#meBar').style.width=Math.max(0,st.php)+'%';$('#meTxt').textContent=Math.max(0,st.php);
+  $('#sReps').textContent=st.reps;$('#sCombo').textContent=st.combo;
+}
+function floatTxt(t,cls){const d=document.createElement('div');d.className='float '+(cls||'');d.textContent=t;$('#arena').appendChild(d);setTimeout(()=>d.remove(),1000)}
+function anim(el,cls){el.classList.remove(cls);void el.getBoundingClientRect();el.classList.add(cls)}
+
+/* ---- датчик ---- */
+function onMotion(e){
+  if(M.sim)return;
+  const a=e.accelerationIncludingGravity,l=e.acceleration;
+  if(!a||a.x==null)return;
+  gotMotion=true;
+  const t=performance.now()/1000,dt=M.lastT?Math.min(.05,t-M.lastT):.016;M.lastT=t;
+  let av;
+  if(l&&l.x!=null){const gx=a.x-l.x,gy=a.y-l.y,gz=a.z-l.z,gm=Math.hypot(gx,gy,gz)||9.81;av=(l.x*gx+l.y*gy+l.z*gz)/gm}
+  else{if(!M.g)M.g={x:a.x,y:a.y,z:a.z};const g=M.g,gm=Math.hypot(g.x,g.y,g.z)||9.81;av=(a.x*g.x+a.y*g.y+a.z*g.z)/gm-gm}
+  if(M.calibrating){M.cal.push(av);return}
+  if(S.place==='arm')av=-av;
+  feed(av-M.bias,dt,t);
+}
+function feed(av,dt,t){
+  if(!st||st.over)return;
+  M.avf+=(av-M.avf)*.35;const A=M.avf;
+  M.quiet=Math.abs(A)<QUIET?M.quiet+dt:0;
+  M.v+=A*dt;
+  const win={rest:.3,top:.3,up:2.5,down:2.5}[st.phase];
+  if(M.quiet>win)M.v=0;
+  M.pos+=M.v*dt;
+  if(st.raw.length<12000)st.raw.push([r2(t-st.t0),r2(A),Math.round(M.v*1000)/1000]);
+  spark.push(M.v);if(spark.length>360)spark.shift();
+  machine(t);
+}
+function machine(t){
+  const v=M.v,c=st.cur;
+  switch(st.phase){
+    case 'rest':
+      if(v>T_UP){st.phase='up';st.cur={tUp:t,peak:v,p0:M.pos,pMax:M.pos,hits:0};setPhase('УДАР!','ph-up')}
+      else if(st.reps>0&&t-st.lastRep>25)endSet('left');
+      break;
+    case 'up':
+      c.peak=Math.max(c.peak,v);c.pMax=Math.max(c.pMax,M.pos);
+      if(v<T_DN){c.tTop=t;st.phase='top';attack(t)}
+      break;
+    case 'top':
+      c.pMax=Math.max(c.pMax,M.pos);
+      if(v>T_UP)st.phase='up';
+      else if(v<-T_DN){c.tDown=t;st.phase='down';$('#shield').setAttribute('class','on');setPhase('ЩИТ','ph-down')}
+      else if(t-c.tTop>6){st.phase='rest';st.cur=null;setPhase('ГОТОВЬСЯ','ph-rest')}
+      break;
+    case 'down':{
+      const el=t-c.tDown;
+      if(v<-.03&&c.hits<Math.floor(el)){c.hits++;shieldHit(c.hits)}
+      if(v>-.02||M.v===0){c.tEnd=t;finishRep()}
+      else if(v>T_UP){c.tEnd=t;finishRep()}
+      break}
+  }
+}
+/* ---- бой ---- */
+function attack(t){
+  const c=st.cur;c.amp=c.pMax-c.p0;c.con=c.tTop-c.tUp;
+  if(c.amp<.04||c.con<.15){st.phase='rest';st.cur=null;setPhase('ГОТОВЬСЯ','ph-rest');return}
+  st.reps++;st.lastRep=t;
+  st.maxAmp=Math.max(st.maxAmp,c.amp);
+  c.full=st.reps<=2||c.amp>=.75*st.maxAmp;
+  if(st.reps<=3)st.best=Math.max(st.best,c.peak);
+  c.loss=st.best?Math.max(0,1-c.peak/st.best):0;
+  if(st.reps>3&&c.full&&c.loss>=.25)st.fatigued=true;
+  let dmg=12*(c.full?1:.4),tag='',crit=false;
+  if(st.combo>0)dmg*=1+.1*Math.min(st.combo,5);
+  if(st.sta<=0){dmg*=1.6;crit=true;st.sta=100;tag='КРИТ'}else st.sta=Math.min(100,st.sta+40);
+  if(st.fatigued&&c.loss>=.2){dmg*=1.3;tag=tag||'добивание'}
+  dmg=Math.round(dmg);
+  let hp=st.hp-dmg,msg='';
+  const canDie=st.fatigued||st.reps>=20;
+  if(hp<=0&&!canDie){hp=Math.max(4,Math.min(st.hp,8));msg='Он не падает, пока ты не выложился. Дожимай!'}
+  st.hp=Math.max(0,hp);c.dmg=dmg;
+  anim($('#foe'),'hit');crit?sfx.crit():sfx.hit();
+  floatTxt((crit?'КРИТ ':'')+'−'+dmg,crit?'crit':'');
+  if(!c.full){msg='Недоповтор, урон слабый. Тяни до конца!'}
+  if(st.hp<=0){render();return win()}
+  if(!msg){
+    if(crit)msg='Критический удар!';
+    else if(st.fatigued&&c.loss>=.2)msg='Он шатается! Добивай!';
+    else msg=['Есть!','Хорошо!','Ещё!','Попал!'][st.reps%4];
+  }
+  say(msg+(st.reps>=20&&!st.fatigued?' Вес лёгкий, в следующем подходе прибавь.':''));
+  setPhase('ДЕРЖИ','ph-down');render();
+}
+function shieldHit(n){
+  sfx.shield();anim($('#shield'),'bump');
+  st.sta=Math.max(0,st.sta-35);render();
+  if(st.sta<=0&&n>=2)say('Он выдохся — бей!');
+  else $('#callout').textContent=n+'…';
+}
+function finishRep(){
+  const c=st.cur;c.ecc=c.tEnd-c.tDown;c.hold=c.tDown-c.tTop;
+  $('#sEcc').textContent=c.ecc.toFixed(1);$('#sLoss').textContent=Math.round(c.loss*100)+'%';
+  if(c.ecc<1.2){
+    st.php-=15;st.combo=0;sfx.broken();$('#shield').setAttribute('class','broken');floatTxt('ЩИТ ПРОБИТ −15','bad');
+    say('Щит пробит! Опускай медленнее, две-три секунды.',true);
+  }else{
+    $('#shield').setAttribute('class','');
+    if(c.ecc>=2)st.combo++;
+  }
+  st.log.push(c);st.phase='rest';st.cur=null;setPhase('ТЯНИ','ph-rest');render();
+  if(st.php<=0)endSet('lost');
+}
+function win(){
+  st.over=true;sfx.win();$('#foe').classList.add('dead');setPhase('ПОБЕДА','ph-up');
+  say('Пустой страж повержен! Отличный подход.',true);
+  setTimeout(()=>endSet('won'),1800);
+}
+function endSet(why){
+  if(!st)return;st.over=true;
+  if(st.cur&&st.cur.dmg!=null&&!st.log.includes(st.cur))st.log.push(st.cur);
+  const T={won:'Победа',lost:'Ты пал',left:'Страж ушёл',stop:'Подход окончен'}[why];
+  const X={won:'Враг повержен на '+st.reps+'-м повторе.',lost:'Щит ломался слишком часто. Опускай вес медленнее.',left:'Пауза больше 25 секунд. У стража осталось '+Math.ceil(st.hp)+' здоровья.',stop:'У стража осталось '+Math.ceil(st.hp)+' здоровья.'}[why];
+  if(why!=='won')say(T+'. '+X,true);
+  $('#endTitle').textContent=T;$('#endText').textContent=X+(st.fatigued?'':' Скорость подъёма так и не упала заметно — возможно, вес лёгкий или датчик видел движение неточно.');
+  const rows=st.log.map((c,i)=>`<tr><td>${i+1}</td><td>${(c.con||0).toFixed(1)}</td><td>${(c.hold||0).toFixed(1)}</td><td>${c.ecc!=null?c.ecc.toFixed(1):'–'}</td><td>${Math.round((c.amp||0)*100)}</td><td>${(c.peak||0).toFixed(2)}</td><td>${Math.round((c.loss||0)*100)}%</td><td>${c.dmg||0}</td></tr>`).join('');
+  $('#tbl').innerHTML='<tr><th>#</th><th>подъём, с</th><th>пауза, с</th><th>негатив, с</th><th>ампл., см</th><th>пик, м/с</th><th>падение</th><th>урон</th></tr>'+rows;
+  const log={when:new Date().toString(),place:S.place,target:S.target,result:why,reps:st.log.map(c=>({con:r2(c.con||0),hold:r2(c.hold||0),ecc:c.ecc!=null?r2(c.ecc):null,amp:r2(c.amp||0),peak:r2(c.peak||0),loss:r2(c.loss||0),dmg:c.dmg||0})),raw:st.raw};
+  $('#logBox').value=JSON.stringify(log);
+  show('end');restTimer(120);
+}
+function restTimer(s){clearInterval(restIv);let left=s;const f=()=>{$('#timer').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');if(left<=0){clearInterval(restIv);beep(660,.4,'triangle',.4);say('Отдых окончен. Следующий страж ждёт.',true)}left--};f();restIv=setInterval(f,1000)}
+
+/* ---- график скорости ---- */
+const spark=[];
+function drawSpark(){
+  const c=$('#spark');if(!c||$('#battle').hidden){requestAnimationFrame(drawSpark);return}
+  const W=c.clientWidth,H=c.clientHeight,d=devicePixelRatio||1;
+  if(c.width!==W*d){c.width=W*d;c.height=H*d}
+  const x=c.getContext('2d');x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,W,H);
+  x.strokeStyle='#262c39';x.beginPath();x.moveTo(0,H/2);x.lineTo(W,H/2);x.stroke();
+  x.strokeStyle='#6fe3ff';x.lineWidth=2;x.beginPath();
+  spark.forEach((v,i)=>{const px=i/359*W,py=H/2-v/1.2*(H/2);i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke();
+  requestAnimationFrame(drawSpark);
+}
+requestAnimationFrame(drawSpark);
+
+/* ---- симуляция ---- */
+const PROF={good:{con:1,hold:.4,ecc:3,amp:.4},fast:{con:.9,hold:.2,ecc:.7,amp:.4},grind:{con:2.2,hold:.3,ecc:2.5,amp:.38},partial:{con:.6,hold:.2,ecc:2,amp:.14}};
+function simRep(p){
+  const segs=[['r',.6],['u',p.con],['h',p.hold],['d',p.ecc],['r',.9]];
+  for(const [k,d] of segs){const n=Math.round(d*100);for(let i=0;i<n;i++){const ph=Math.PI*i/n;let a=0;
+    if(k==='u')a=p.amp*(Math.PI/d)**2/2*Math.cos(ph);if(k==='d')a=-p.amp*(Math.PI/d)**2/2*Math.cos(ph);
+    simQ.push(a+(Math.random()-.5)*.06)}}
+  if(!simIv)simIv=setInterval(()=>{for(let k=0;k<2;k++){if(!simQ.length){clearInterval(simIv);simIv=null;return}feed(simQ.shift(),.01,performance.now()/1000+k*.01)}},20);
+}
+document.querySelectorAll('[data-sim]').forEach(b=>b.addEventListener('click',()=>{M.sim=true;simRep(PROF[b.dataset.sim])}));
+
+/* ---- старт ---- */
+async function start(){
+  S.place=$('#place').value;S.target=+$('#target').value;S.voice=$('#voice').value==='1';
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
+  try{wake=await navigator.wakeLock?.request('screen')}catch(e){}
+  try{if(typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission){const r=await DeviceMotionEvent.requestPermission();if(r!=='granted')throw 0}}catch(e){}
+  window.addEventListener('devicemotion',onMotion);
+  newBattle();show('battle');$('#foe').setAttribute('class','');$('#shield').setAttribute('class','');
+  M.cal=[];M.calibrating=true;M.sim=false;setPhase('НЕ ДВИГАЙ','ph-rest');say('Не трогай тренажёр две секунды.',true);
+  setTimeout(()=>{
+    M.calibrating=false;
+    if(!gotMotion){$('#callout').textContent='Датчик движения недоступен в этом браузере. Открой страницу в Chrome по https-ссылке. Пока можно проверить симуляцией ниже.';$('#simBox').open=true;setPhase('НЕТ ДАТЧИКА','ph-rest');return}
+    M.bias=M.cal.length?M.cal.reduce((s,x)=>s+x,0)/M.cal.length:0;
+    setPhase('ТЯНИ','ph-rest');say('Пустой страж перед тобой. Тяни!',true);
+  },2000);
+}
+$('#go').addEventListener('click',start);
+$('#stop').addEventListener('click',()=>endSet('stop'));
+$('#again').addEventListener('click',()=>{clearInterval(restIv);start()});
+$('#copy').addEventListener('click',async()=>{const t=$('#logBox');try{await navigator.clipboard.writeText(t.value);$('#copy').textContent='Скопировано'}catch(e){t.select();$('#copy').textContent='Выдели и скопируй вручную'}});
+document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&st&&!st.over){try{wake=await navigator.wakeLock?.request('screen')}catch(e){}}});
+}
+</script>
+</body>
+</html>
