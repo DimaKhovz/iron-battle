@@ -56,7 +56,7 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--cyan);outline-
 .float.bad{color:var(--red)}
 @keyframes up{to{transform:translate(-50%,-70px);opacity:0}}
 .phase{text-align:center;font:700 clamp(34px,10vw,52px) Oswald,sans-serif;min-height:1.1em}
-.ph-up{color:var(--gold)}.ph-down{color:var(--cyan)}.ph-rest{color:var(--mute)}
+.ph-up{color:var(--gold)}.ph-down{color:var(--cyan)}.ph-rest{color:var(--mute)}.ph-ok{color:var(--green)}
 #callout{text-align:center;min-height:2.6em;font-size:18px;font-weight:600}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
 .stats div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center}
@@ -85,7 +85,7 @@ textarea{width:100%;height:120px;background:#0a0c10;color:var(--mute);border:1px
       <li>Положи телефон на <b>верхний блок</b> стопки, экраном вверх. Лучше прижми резинкой или скотчем, чтобы не соскользнул.</li>
       <li>Включи звук: подсказки будут голосом, на экран можно не смотреть.</li>
       <li>Нажми «В бой» и <b>2 секунды не трогай</b> тренажёр (настройка датчика).</li>
-      <li>Тяни. Вниз (блоки вверх) — удар. Отпускай <b>медленно, 2–3 секунды</b> — щит, враг бьёт в него и выдыхается.</li>
+      <li>Тяни. Вниз (блоки вверх) — удар. Отпускай <b>под контролем, около 1,5–2 секунд</b> — щит, враг бьёт в него и выдыхается. Когда таймер щита стал <b>зелёным</b> и прозвучал высокий сигнал — щит выдержал, можно опускать до конца.</li>
     </ol>
   </div>
   <div class="card">
@@ -169,6 +169,7 @@ textarea{width:100%;height:120px;background:#0a0c10;color:var(--mute);border:1px
 const $=s=>document.querySelector(s);
 const S={place:'stack',target:10,voice:true};
 const T_UP=0.12,T_DN=0.06,QUIET=0.15;
+const ECC_OK=1.5,ECC_BREAK=0.8,HIT=0.7; // щит: хорошо от 1,5 с, пробит быстрее 0,8 с, удар врага в щит каждые 0,7 с
 let st=null,ac=null,wake=null,gotMotion=false,lastSay=0,restIv=null,simQ=[],simIv=null;
 const M={bias:0,cal:[],calibrating:false,v:0,pos:0,quiet:0,avf:0,lastT:0,sim:false};
 
@@ -240,7 +241,9 @@ function machine(t){
       break;
     case 'down':{
       const el=t-c.tDown;
-      if(v<-.03&&c.hits<Math.floor(el)){c.hits++;shieldHit(c.hits)}
+      if(v<-.03&&c.hits<Math.floor(el/HIT)){c.hits++;shieldHit(c.hits)}
+      if(!c.ok&&el>=ECC_OK){c.ok=true;beep(990,.12,'sine',.35)}
+      setPhase('ЩИТ '+el.toFixed(1),c.ok?'ph-ok':'ph-down');
       if(v>-.02||M.v===0){c.tEnd=t;finishRep()}
       else if(v>T_UP){c.tEnd=t;finishRep()}
       break}
@@ -286,12 +289,12 @@ function shieldHit(n){
 function finishRep(){
   const c=st.cur;c.ecc=c.tEnd-c.tDown;c.hold=c.tDown-c.tTop;
   $('#sEcc').textContent=c.ecc.toFixed(1);$('#sLoss').textContent=Math.round(c.loss*100)+'%';
-  if(c.ecc<1.2){
+  if(c.ecc<ECC_BREAK){
     st.php-=15;st.combo=0;sfx.broken();$('#shield').setAttribute('class','broken');floatTxt('ЩИТ ПРОБИТ −15','bad');
-    say('Щит пробит! Опускай медленнее, две-три секунды.',true);
+    say('Щит пробит! Опускай медленнее, до зелёного сигнала.',true);
   }else{
     $('#shield').setAttribute('class','');
-    if(c.ecc>=2)st.combo++;
+    if(c.ecc>=ECC_OK)st.combo++;
   }
   st.log.push(c);st.phase='rest';st.cur=null;setPhase('ТЯНИ','ph-rest');render();
   if(st.php<=0)endSet('lost');
