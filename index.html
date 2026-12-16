@@ -84,7 +84,7 @@ textarea{width:100%;height:120px;background:#0a0c10;color:var(--mute);border:1px
     <ol>
       <li>Положи телефон на <b>верхний блок</b> стопки, экраном вверх. Лучше прижми резинкой или скотчем, чтобы не соскользнул.</li>
       <li>Включи звук: подсказки будут голосом, на экран можно не смотреть.</li>
-      <li>Нажми «В бой» и <b>2 секунды не трогай</b> тренажёр (настройка датчика).</li>
+      <li>Нажми «В бой»: у тебя 5 секунд положить телефон, потом <b>не трогай</b> тренажёр, пока не прозвучит сигнал (1–2 секунды, настройка датчика). Если линия на графике уползла за край — нажми «Перекалибровать».</li>
       <li>Тяни. Вниз (блоки вверх) — удар. Отпускай <b>под контролем, около 1,5–2 секунд</b> — щит, враг бьёт в него и выдыхается. Когда таймер щита стал <b>зелёным</b> и прозвучал высокий сигнал — щит выдержал, можно опускать до конца.</li>
     </ol>
   </div>
@@ -141,7 +141,7 @@ textarea{width:100%;height:120px;background:#0a0c10;color:var(--mute);border:1px
     <div><b id="sLoss">–</b><span>падение скор.</span></div>
   </div>
   <canvas id="spark"></canvas>
-  <div class="row" style="margin-top:12px"><button class="ghost" id="stop">Закончить подход</button></div>
+  <div class="row" style="margin-top:12px"><button class="ghost" id="recal">Перекалибровать</button><button class="ghost" id="stop">Закончить подход</button></div>
   <details id="simBox">
     <summary>Тест без датчика (симуляция)</summary>
     <div class="row">
@@ -171,7 +171,9 @@ const S={place:'stack',target:10,voice:true};
 const T_UP=0.12,T_DN=0.06,QUIET=0.15;
 const ECC_OK=1.5,ECC_BREAK=0.8,HIT=0.7; // щит: хорошо от 1,5 с, пробит быстрее 0,8 с, удар врага в щит каждые 0,7 с
 let st=null,ac=null,wake=null,gotMotion=false,lastSay=0,restIv=null,simQ=[],simIv=null;
-const M={bias:0,cal:[],calibrating:false,v:0,pos:0,quiet:0,avf:0,lastT:0,sim:false};
+const M={bias:0,cal:[],mode:'none',calT0:0,still:[],v:0,pos:0,quiet:0,avf:0,lastT:0,sim:false,recal:0};
+const PREP=5,STILL=0.4,CAL_WIN=1.4,CAL_MAX=12; // 5 с положить телефон; покой = размах ускорения < 0,4 м/с² за 1,4 с; не дольше 12 с
+let cdIv=null;
 
 function beep(f,d,type,vol){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(vol||.3,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}
 const sfx={hit:()=>{beep(150,.25,'square',.4);beep(80,.35,'sawtooth',.3)},shield:()=>beep(540,.14,'triangle',.4),
@@ -206,9 +208,56 @@ function onMotion(e){
   let av;
   if(l&&l.x!=null){const gx=a.x-l.x,gy=a.y-l.y,gz=a.z-l.z,gm=Math.hypot(gx,gy,gz)||9.81;av=(l.x*gx+l.y*gy+l.z*gz)/gm}
   else{if(!M.g)M.g={x:a.x,y:a.y,z:a.z};const g=M.g,gm=Math.hypot(g.x,g.y,g.z)||9.81;av=(a.x*g.x+a.y*g.y+a.z*g.z)/gm-gm}
-  if(M.calibrating){M.cal.push(av);return}
-  if(S.place==='arm')av=-av;
-  feed(av-M.bias,dt,t);
+  if(M.mode==='count'||M.mode==='none')return;
+  if(M.mode==='cal'){calSample(av,t);return}
+  autoBias(av,t);
+  let a2=av-M.bias;if(S.place==='arm')a2=-a2;
+  feed(a2,dt,t);
+}
+/* ---- калибровка: ждём, пока телефон замрёт ---- */
+function calSample(av,t){
+  if(!M.calT0)M.calT0=t;
+  M.cal.push([t,av]);while(M.cal.length&&t-M.cal[0][0]>CAL_WIN+.1)M.cal.shift();
+  if(t-M.cal[0][0]<CAL_WIN)return;
+  let mn=1e9,mx=-1e9,sum=0;for(const [,x] of M.cal){mn=Math.min(mn,x);mx=Math.max(mx,x);sum+=x}
+  const mean=sum/M.cal.length;
+  if(mx-mn<STILL)return finishCal(mean,false);
+  if(t-M.calT0>CAL_MAX)return finishCal(mean,true);
+  $('#callout').textContent='Телефон ещё двигается — жду, пока замрёт…';
+}
+function finishCal(b,timeout){
+  M.bias=b;M.mode='run';M.v=0;M.pos=0;M.avf=0;M.quiet=0;M.still=M.cal.slice();
+  if(st){st.phase='rest';st.cur=null;st.lastRep=performance.now()/1000;st.cal=st.cal||[];st.cal.push({t:r2(performance.now()/1000-st.t0),bias:r2(b),timeout})}
+  beep(880,.15,'sine',.35);setPhase('ТЯНИ','ph-rest');
+  if(timeout)say('Телефон не замер, начинаю так. Он сам подстроится, когда стопка постоит.',true);
+  else say(M.recal?'Готово. Тяни!':'Пустой страж перед тобой. Тяни!',true);
+}
+/* ---- самоисправление: стопка стоит → подправляем «покой» ---- */
+function autoBias(av,t){
+  M.steady=false;
+  if(!st||st.over)return;
+  M.still.push([t,av]);while(M.still.length&&t-M.still[0][0]>1)M.still.shift();
+  if(t-M.still[0][0]<.6)return;
+  let mn=1e9,mx=-1e9,sum=0;for(const [,x] of M.still){mn=Math.min(mn,x);mx=Math.max(mx,x);sum+=x}
+  if(mx-mn>=STILL*.75)return;
+  // ускорение ровное: стопка стоит или едет с постоянной скоростью — в обоих случаях среднее = «покой»
+  M.steady=true;const mean=sum/M.still.length;
+  if(st.phase==='rest'){M.bias+=(mean-M.bias)*.05;M.v=0;M.pos=0}
+  else M.bias+=(mean-M.bias)*.02;
+}
+function abortRep(){st.phase='rest';st.cur=null;M.v=0;M.pos=0;$('#shield').setAttribute('class','');setPhase('ТЯНИ','ph-rest')}
+function calibrate(prep){
+  clearInterval(cdIv);M.mode='count';M.cal=[];M.calT0=0;M.still=[];
+  let n=prep;
+  setPhase('ПОЛОЖИ ТЕЛЕФОН','ph-rest');
+  say(M.recal?'Поправь телефон. '+prep+' секунды.':'Положи телефон на блоки. У тебя пять секунд.',true);
+  const tick=()=>{
+    if(n>0){$('#callout').textContent='Клади телефон ровно и убери руку… '+n;n--;return}
+    clearInterval(cdIv);
+    if(!gotMotion){M.mode='none';$('#callout').textContent='Датчик движения недоступен в этом браузере. Открой страницу в Chrome по https-ссылке (и разреши «Датчики движения» в настройках сайта). Пока можно проверить симуляцией ниже.';$('#simBox').open=true;setPhase('НЕТ ДАТЧИКА','ph-rest');return}
+    M.mode='cal';setPhase('НЕ ДВИГАЙ','ph-rest');$('#callout').textContent='Не трогай тренажёр…';
+  };
+  tick();cdIv=setInterval(tick,1000);
 }
 function feed(av,dt,t){
   if(!st||st.over)return;
@@ -226,12 +275,13 @@ function machine(t){
   const v=M.v,c=st.cur;
   switch(st.phase){
     case 'rest':
-      if(v>T_UP){st.phase='up';st.cur={tUp:t,peak:v,p0:M.pos,pMax:M.pos,hits:0};setPhase('УДАР!','ph-up')}
+      if(v>T_UP&&!M.steady){st.phase='up';st.cur={tUp:t,peak:v,p0:M.pos,pMax:M.pos,hits:0};setPhase('УДАР!','ph-up')}
       else if(st.reps>0&&t-st.lastRep>25)endSet('left');
       break;
     case 'up':
       c.peak=Math.max(c.peak,v);c.pMax=Math.max(c.pMax,M.pos);
       if(v<T_DN){c.tTop=t;st.phase='top';attack(t)}
+      else if(t-c.tUp>5&&M.steady)abortRep();
       break;
     case 'top':
       c.pMax=Math.max(c.pMax,M.pos);
@@ -241,6 +291,7 @@ function machine(t){
       break;
     case 'down':{
       const el=t-c.tDown;
+      if(el>8){abortRep();break}
       if(v<-.03&&c.hits<Math.floor(el/HIT)){c.hits++;shieldHit(c.hits)}
       if(!c.ok&&el>=ECC_OK){c.ok=true;beep(990,.12,'sine',.35)}
       setPhase('ЩИТ '+el.toFixed(1),c.ok?'ph-ok':'ph-down');
@@ -305,7 +356,7 @@ function win(){
   setTimeout(()=>endSet('won'),1800);
 }
 function endSet(why){
-  if(!st)return;st.over=true;
+  if(!st)return;st.over=true;clearInterval(cdIv);
   if(st.cur&&st.cur.dmg!=null&&!st.log.includes(st.cur))st.log.push(st.cur);
   const T={won:'Победа',lost:'Ты пал',left:'Страж ушёл',stop:'Подход окончен'}[why];
   const X={won:'Враг повержен на '+st.reps+'-м повторе.',lost:'Щит ломался слишком часто. Опускай вес медленнее.',left:'Пауза больше 25 секунд. У стража осталось '+Math.ceil(st.hp)+' здоровья.',stop:'У стража осталось '+Math.ceil(st.hp)+' здоровья.'}[why];
@@ -313,7 +364,7 @@ function endSet(why){
   $('#endTitle').textContent=T;$('#endText').textContent=X+(st.fatigued?'':' Скорость подъёма так и не упала заметно — возможно, вес лёгкий или датчик видел движение неточно.');
   const rows=st.log.map((c,i)=>`<tr><td>${i+1}</td><td>${(c.con||0).toFixed(1)}</td><td>${(c.hold||0).toFixed(1)}</td><td>${c.ecc!=null?c.ecc.toFixed(1):'–'}</td><td>${Math.round((c.amp||0)*100)}</td><td>${(c.peak||0).toFixed(2)}</td><td>${Math.round((c.loss||0)*100)}%</td><td>${c.dmg||0}</td></tr>`).join('');
   $('#tbl').innerHTML='<tr><th>#</th><th>подъём, с</th><th>пауза, с</th><th>негатив, с</th><th>ампл., см</th><th>пик, м/с</th><th>падение</th><th>урон</th></tr>'+rows;
-  const log={when:new Date().toString(),place:S.place,target:S.target,result:why,reps:st.log.map(c=>({con:r2(c.con||0),hold:r2(c.hold||0),ecc:c.ecc!=null?r2(c.ecc):null,amp:r2(c.amp||0),peak:r2(c.peak||0),loss:r2(c.loss||0),dmg:c.dmg||0})),raw:st.raw};
+  const log={when:new Date().toString(),place:S.place,target:S.target,result:why,cal:st.cal||[],reps:st.log.map(c=>({con:r2(c.con||0),hold:r2(c.hold||0),ecc:c.ecc!=null?r2(c.ecc):null,amp:r2(c.amp||0),peak:r2(c.peak||0),loss:r2(c.loss||0),dmg:c.dmg||0})),raw:st.raw};
   $('#logBox').value=JSON.stringify(log);
   show('end');restTimer(120);
 }
@@ -352,16 +403,11 @@ async function start(){
   try{if(typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission){const r=await DeviceMotionEvent.requestPermission();if(r!=='granted')throw 0}}catch(e){}
   window.addEventListener('devicemotion',onMotion);
   newBattle();show('battle');$('#foe').setAttribute('class','');$('#shield').setAttribute('class','');
-  M.cal=[];M.calibrating=true;M.sim=false;setPhase('НЕ ДВИГАЙ','ph-rest');say('Не трогай тренажёр две секунды.',true);
-  setTimeout(()=>{
-    M.calibrating=false;
-    if(!gotMotion){$('#callout').textContent='Датчик движения недоступен в этом браузере. Открой страницу в Chrome по https-ссылке. Пока можно проверить симуляцией ниже.';$('#simBox').open=true;setPhase('НЕТ ДАТЧИКА','ph-rest');return}
-    M.bias=M.cal.length?M.cal.reduce((s,x)=>s+x,0)/M.cal.length:0;
-    setPhase('ТЯНИ','ph-rest');say('Пустой страж перед тобой. Тяни!',true);
-  },2000);
+  M.sim=false;M.recal=0;calibrate(PREP);
 }
 $('#go').addEventListener('click',start);
-$('#stop').addEventListener('click',()=>endSet('stop'));
+$('#stop').addEventListener('click',()=>{clearInterval(cdIv);M.mode='none';endSet('stop')});
+$('#recal').addEventListener('click',()=>{if(!st||st.over)return;M.recal=1;st.phase='rest';st.cur=null;calibrate(3)});
 $('#again').addEventListener('click',()=>{clearInterval(restIv);start()});
 $('#copy').addEventListener('click',async()=>{const t=$('#logBox');try{await navigator.clipboard.writeText(t.value);$('#copy').textContent='Скопировано'}catch(e){t.select();$('#copy').textContent='Выдели и скопируй вручную'}});
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&st&&!st.over){try{wake=await navigator.wakeLock?.request('screen')}catch(e){}}});
