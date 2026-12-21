@@ -264,7 +264,7 @@ function feed(av,dt,t){
   M.avf+=(av-M.avf)*.35;const A=M.avf;
   M.quiet=Math.abs(A)<QUIET?M.quiet+dt:0;
   M.v+=A*dt;
-  const win={rest:.3,top:.3,up:2.5,down:2.5}[st.phase];
+  const win={rest:.3,top:1,up:2.5,down:5}[st.phase]; // медленное опускание не обрезаем до 5 с
   if(M.quiet>win)M.v=0;
   M.pos+=M.v*dt;
   if(st.raw.length<12000)st.raw.push([r2(t-st.t0),r2(A),Math.round(M.v*1000)/1000]);
@@ -284,9 +284,9 @@ function machine(t){
       else if(t-c.tUp>5&&M.steady)abortRep();
       break;
     case 'top':
-      c.pMax=Math.max(c.pMax,M.pos);
+      c.pMax=Math.max(c.pMax,M.pos);if(v>=0)c.tLastPos=t;
       if(v>T_UP)st.phase='up';
-      else if(v<-T_DN){c.tDown=t;st.phase='down';$('#shield').setAttribute('class','on');setPhase('ЩИТ','ph-down')}
+      else if(v<-T_DN){c.tDown=Math.max(c.tTop,c.tLastPos||t);st.phase='down';$('#shield').setAttribute('class','on');setPhase('ЩИТ','ph-down')}
       else if(t-c.tTop>6){st.phase='rest';st.cur=null;setPhase('ГОТОВЬСЯ','ph-rest')}
       break;
     case 'down':{
@@ -295,7 +295,9 @@ function machine(t){
       if(v<-.03&&c.hits<Math.floor(el/HIT)){c.hits++;shieldHit(c.hits)}
       if(!c.ok&&el>=ECC_OK){c.ok=true;beep(990,.12,'sine',.35)}
       setPhase('ЩИТ '+el.toFixed(1),c.ok?'ph-ok':'ph-down');
-      if(v>-.02||M.v===0){c.tEnd=t;finishRep()}
+      c.vMin=Math.min(c.vMin||0,v);
+      // конец опускания: скорость упала до 15% от самой быстрой точки негатива (или стопка встала)
+      if(v>-.02||M.v===0||(el>.3&&v>c.vMin*.15)){c.tEnd=t;finishRep()}
       else if(v>T_UP){c.tEnd=t;finishRep()}
       break}
   }
@@ -304,11 +306,14 @@ function machine(t){
 function attack(t){
   const c=st.cur;c.amp=c.pMax-c.p0;c.con=c.tTop-c.tUp;
   if(c.amp<.04||c.con<.15){st.phase='rest';st.cur=null;setPhase('ГОТОВЬСЯ','ph-rest');return}
+  // мелкий толчок (меньше трети обычного подъёма) — не повтор, а остановка стопки: игнорируем
+  if(st.reps>=2&&c.amp<.33*st.maxAmp){st.phase='rest';st.cur=null;setPhase('ТЯНИ','ph-rest');return}
   st.reps++;st.lastRep=t;
   st.maxAmp=Math.max(st.maxAmp,c.amp);
   c.full=st.reps<=2||c.amp>=.75*st.maxAmp;
   if(st.reps<=3)st.best=Math.max(st.best,c.peak);
   c.loss=st.best?Math.max(0,1-c.peak/st.best):0;
+  if(c.full)st.lastLoss=c.loss; // «падение скорости» считаем только по полным повторам
   if(st.reps>3&&c.full&&c.loss>=.25)st.fatigued=true;
   let dmg=12*(c.full?1:.4),tag='',crit=false;
   if(st.combo>0)dmg*=1+.1*Math.min(st.combo,5);
@@ -339,7 +344,7 @@ function shieldHit(n){
 }
 function finishRep(){
   const c=st.cur;c.ecc=c.tEnd-c.tDown;c.hold=c.tDown-c.tTop;
-  $('#sEcc').textContent=c.ecc.toFixed(1);$('#sLoss').textContent=Math.round(c.loss*100)+'%';
+  $('#sEcc').textContent=c.ecc.toFixed(1);$('#sLoss').textContent=Math.round((st.lastLoss||0)*100)+'%';
   if(c.ecc<ECC_BREAK){
     st.php-=15;st.combo=0;sfx.broken();$('#shield').setAttribute('class','broken');floatTxt('ЩИТ ПРОБИТ −15','bad');
     say('Щит пробит! Опускай медленнее, до зелёного сигнала.',true);
