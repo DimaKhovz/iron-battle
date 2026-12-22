@@ -363,10 +363,13 @@ function win(){
 function endSet(why){
   if(!st)return;st.over=true;clearInterval(cdIv);
   if(st.cur&&st.cur.dmg!=null&&!st.log.includes(st.cur))st.log.push(st.cur);
-  const T={won:'Победа',lost:'Ты пал',left:'Страж ушёл',stop:'Подход окончен'}[why];
-  const X={won:'Враг повержен на '+st.reps+'-м повторе.',lost:'Щит ломался слишком часто. Опускай вес медленнее.',left:'Пауза больше 25 секунд. У стража осталось '+Math.ceil(st.hp)+' здоровья.',stop:'У стража осталось '+Math.ceil(st.hp)+' здоровья.'}[why];
+  // п. 4.8: подход брошен, враг жив → кто сильнее потрёпан: он уходит или добивает тебя
+  if((why==='left'||why==='stop')&&st.reps>0&&st.hp>0)why=st.php>=st.hp/st.hpMax*100?'fled':'killed';
+  const T={won:'Победа',lost:'Ты пал',fled:'Страж ушёл',killed:'Он тебя добил',left:'Страж ушёл',stop:'Подход окончен'}[why];
+  const X={won:'Враг повержен на '+st.reps+'-м повторе.',lost:'Щит ломался слишком часто. Опускай вес медленнее.',fled:'Хромая, он скрылся в тумане. Ещё встретитесь.',killed:'Ты опустил оружие, и он этим воспользовался.',left:'Он скрылся в тумане.',stop:'Подход окончен.'}[why];
   if(why!=='won')say(T+'. '+X,true);
-  $('#endTitle').textContent=T;$('#endText').textContent=X+(st.fatigued?'':' Скорость подъёма так и не упала заметно — возможно, вес лёгкий или датчик видел движение неточно.');
+  // двойное дно (п. 7.5): после побега/добивания не объясняем словами, почему
+  $('#endTitle').textContent=T;$('#endText').textContent=X+(st.fatigued||why==='fled'||why==='killed'?'':' Скорость подъёма так и не упала заметно — возможно, вес лёгкий или датчик видел движение неточно.');
   const rows=st.log.map((c,i)=>`<tr><td>${i+1}</td><td>${(c.con||0).toFixed(1)}</td><td>${(c.hold||0).toFixed(1)}</td><td>${c.ecc!=null?c.ecc.toFixed(1):'–'}</td><td>${Math.round((c.amp||0)*100)}</td><td>${(c.peak||0).toFixed(2)}</td><td>${Math.round((c.loss||0)*100)}%</td><td>${c.dmg||0}</td></tr>`).join('');
   $('#tbl').innerHTML='<tr><th>#</th><th>подъём, с</th><th>пауза, с</th><th>негатив, с</th><th>ампл., см</th><th>пик, м/с</th><th>падение</th><th>урон</th></tr>'+rows;
   const log={when:new Date().toString(),place:S.place,target:S.target,result:why,cal:st.cal||[],reps:st.log.map(c=>({con:r2(c.con||0),hold:r2(c.hold||0),ecc:c.ecc!=null?r2(c.ecc):null,amp:r2(c.amp||0),peak:r2(c.peak||0),loss:r2(c.loss||0),dmg:c.dmg||0})),raw:st.raw};
