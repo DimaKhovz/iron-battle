@@ -85,6 +85,7 @@ textarea{width:100%;height:120px;background:#0a0c10;color:var(--mute);border:1px
   <button class="ghost" id="mute" aria-label="Выключить звук игры">🔈</button>
   <input type="range" id="vol" min="0" max="100" step="1" value="50" aria-label="Громкость игры">
   <span id="volTxt">игра 50%</span>
+  <button class="ghost" id="lang" aria-label="Язык озвучки" style="font-size:14px;min-width:52px">EN</button>
 </div>
 
 <section id="start">
@@ -196,7 +197,7 @@ const BUF={};let master=null,hb=null;
 let sfxBus=null,voxBus=null,duckEQ=null,voxNow=null,voxPrio=0;const LIVE={};
 const VOX=['calib','done','shield','broken','exhausted','light','fled','rest_end'];
 const ls=(k,d)=>{try{return localStorage.getItem(k)??d}catch(e){return d}};
-let VOL=+ls('ironVol',50),MUTED=ls('ironMute','0')==='1';
+let LANG=ls('ironLang','en'),VOL=+ls('ironVol',50),MUTED=ls('ironMute','0')==='1';
 const gainOf=()=>MUTED?0:(VOL/100)**2; // квадрат: внизу ползунка очень тихо, удобно под музыку
 function initAudio(){
   if(ac)return;
@@ -204,7 +205,7 @@ function initAudio(){
   ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=gainOf();master.connect(ac.destination);
   sfxBus=ac.createGain();duckEQ=ac.createBiquadFilter();duckEQ.type='peaking';duckEQ.frequency.value=2500;duckEQ.Q.value=.8;duckEQ.gain.value=0;
   sfxBus.connect(duckEQ).connect(master);voxBus=ac.createGain();voxBus.gain.value=1.2;voxBus.connect(master);
-  for(const n of VOX){BUF['vox_'+n]=[];fetch('audio/vox/spark_'+n+'_01.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>ac.decodeAudioData(b)).then(d=>BUF['vox_'+n].push(d)).catch(()=>{})}
+  for(const L of ['en','ru'])for(const n of VOX){const k='vox_'+L+'_'+n;BUF[k]=[];fetch('audio/vox/spark_'+(L==='ru'?'ru_':'')+n+'_01.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>ac.decodeAudioData(b)).then(d=>BUF[k].push(d)).catch(()=>{})}
   for(const [n,c] of Object.entries(SND)){BUF[n]=[];for(let i=1;i<=c;i++)
     fetch('audio/game/'+n+'_0'+i+(LOOPS[n]?'.wav':'.mp3')).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>ac.decodeAudioData(b)).then(d=>BUF[n].push(d)).catch(()=>{})}
 }
@@ -221,7 +222,7 @@ function stopSnd(s){try{s&&s.stop()}catch(e){}}
 function duck(on,delay=0){if(!sfxBus)return;const t=ac.currentTime+delay;sfxBus.gain.setTargetAtTime(on?.5:1,t,on?.03:.2);duckEQ.gain.setTargetAtTime(on?-6:0,t,on?.03:.2)}
 // фраза Спарка: prio 1 — фоновая (Done, щит), 2 — важная, 3 — ключевая. Возвращает true, если голос «занят» этой ситуацией.
 function vox(n,prio,delay=0){
-  const k='vox_'+n;if(!ac||!S.voice||MUTED||VOL==0||!has(k))return false;
+  const k=has('vox_'+LANG+'_'+n)?'vox_'+LANG+'_'+n:'vox_en_'+n;if(!ac||!S.voice||MUTED||VOL==0||!has(k))return false;
   if(voxNow){if(prio<=voxPrio&&prio<3)return true;stopSnd(voxNow)} // занято равной или важнее — пропускаем
   try{speechSynthesis.cancel()}catch(e){}
   const s=snd(k,{bus:voxBus,delay});voxNow=s;voxPrio=prio;duck(true,delay);
@@ -498,6 +499,8 @@ $('#again').addEventListener('click',()=>{clearInterval(restIv);start()});
 $('#copy').addEventListener('click',async()=>{const t=$('#logBox');try{await navigator.clipboard.writeText(t.value);$('#copy').textContent='Скопировано'}catch(e){t.select();$('#copy').textContent='Выдели и скопируй вручную'}});
 try{initAudio()}catch(e){} // грузим звуки заранее; играть начнут после первого нажатия
 setVol(VOL,MUTED);
+const showLang=()=>{$('#lang').textContent=LANG.toUpperCase();$('#lang').title=LANG==='ru'?'Озвучка: русский':'Voice: English'};showLang();
+$('#lang').addEventListener('click',()=>{LANG=LANG==='en'?'ru':'en';try{localStorage.setItem('ironLang',LANG)}catch(e){}showLang();try{ac&&ac.resume()}catch(_){}vox('done',3)}); // нажал — сразу слышишь голос на новом языке
 $('#vol').addEventListener('input',e=>{try{ac&&ac.resume()}catch(_){}setVol(+e.target.value,false)});
 $('#vol').addEventListener('change',()=>sfx.shield()); // отпустил ползунок — слышишь новую громкость
 $('#mute').addEventListener('click',()=>{try{ac&&ac.resume()}catch(_){}setVol(VOL==0?50:VOL,!(MUTED||VOL==0));if(!MUTED)sfx.shield()});
