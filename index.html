@@ -71,11 +71,21 @@ th{color:var(--mute);font-weight:500}
 td:first-child,th:first-child{text-align:left}
 textarea{width:100%;height:120px;background:#0a0c10;color:var(--mute);border:1px solid var(--line);border-radius:10px;font:12px monospace;padding:8px}
 .timer{font:700 64px Oswald,sans-serif;text-align:center;color:var(--cyan)}
+/* громкость игры (не общая громкость телефона): всегда сверху */
+.vol{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;margin:-18px -16px 10px;padding:8px 16px;background:#0b0d12e8;border-bottom:1px solid var(--line);backdrop-filter:blur(6px)}
+.vol button{min-height:40px;min-width:44px;padding:0 10px;font-size:20px}
+.vol input{flex:1;accent-color:var(--gold);height:32px}
+.vol span{font-size:13px;color:var(--mute);min-width:56px;text-align:right}
 @media (prefers-reduced-motion:reduce){#foe.hit,#shield.bump,.float{animation:none}}
 </style>
 </head>
 <body>
 <div class="wrap">
+<div class="vol" role="group" aria-label="Громкость игры">
+  <button class="ghost" id="mute" aria-label="Выключить звук игры">🔈</button>
+  <input type="range" id="vol" min="0" max="100" step="1" value="50" aria-label="Громкость игры">
+  <span id="volTxt">игра 50%</span>
+</div>
 
 <section id="start">
   <h1>Железо: тестовый бой</h1>
@@ -83,7 +93,7 @@ textarea{width:100%;height:120px;background:#0a0c10;color:var(--mute);border:1px
   <div class="card">
     <ol>
       <li>Положи телефон на <b>верхний блок</b> стопки, экраном вверх. Лучше прижми резинкой или скотчем, чтобы не соскользнул.</li>
-      <li>Включи звук: подсказки будут голосом, на экран можно не смотреть.</li>
+      <li>Включи звук: подсказки будут голосом, на экран можно не смотреть. Громкость игры — ползунок вверху экрана: можно сделать совсем тихо, чтобы игра шла под твою музыку.</li>
       <li>Нажми «В бой»: у тебя 5 секунд положить телефон, потом <b>не трогай</b> тренажёр, пока не прозвучит сигнал (1–2 секунды, настройка датчика). Если линия на графике уползла за край — нажми «Перекалибровать».</li>
       <li>Тяни. Вниз (блоки вверх) — удар. Отпускай <b>под контролем, около 1,5–2 секунд</b> — щит, враг бьёт в него и выдыхается. Когда таймер щита стал <b>зелёным</b> и прозвучал высокий сигнал — щит выдержал, можно опускать до конца.</li>
     </ol>
@@ -175,11 +185,67 @@ const M={bias:0,cal:[],mode:'none',calT0:0,still:[],v:0,pos:0,quiet:0,avf:0,last
 const PREP=5,STILL=0.4,CAL_WIN=1.4,CAL_MAX=12; // 5 с положить телефон; покой = размах ускорения < 0,4 м/с² за 1,4 с; не дольше 12 с
 let cdIv=null;
 
-function beep(f,d,type,vol){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(vol||.3,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}
-const sfx={hit:()=>{beep(150,.25,'square',.4);beep(80,.35,'sawtooth',.3)},shield:()=>beep(540,.14,'triangle',.4),
-  broken:()=>{beep(220,.5,'sawtooth',.45);beep(110,.6,'square',.3)},crit:()=>{beep(880,.1,'square',.3);setTimeout(()=>beep(1320,.25,'square',.3),90)},
-  win:()=>[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.35,'triangle',.4),i*150))};
-function say(t,force){$('#callout').textContent=t;if(!S.voice||!('speechSynthesis' in window))return;const n=performance.now();if(!force&&n-lastSay<1500)return;lastSay=n;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ru-RU';u.rate=1.15;speechSynthesis.speak(u)}catch(e){}}
+/* ---- звук: файлы из audio/game, общий регулятор громкости игры ---- */
+const SND={hammer_hit:8,hammer_heavy:4,hammer_crit:4,hammer_glance:4,hammer_grind:4,shield_block:8,shield_bounce:4,player_hit:4,player_hit_heavy:4,done_hurt:4,hit_ringing:4,heartbeat:4,player_down:4,enemy_exhausted:4,enemy_stagger:4,storm_swell:4,enemy_fall:4,enemy_retreat:4,rest_end:4};
+const LOOPS={hammer_grind:1,heartbeat:1}; // петли в wav: mp3 даёт щелчок на стыке
+const BUF={};let master=null,hb=null;
+/* ---- микшер, как в кино: голос главный. Шины: эффекты и голос отдельно.
+   Пока Спарк говорит, эффекты тише на 6 дБ и из них вырезана «полоса голоса» (около 2,5 кГц) — слова слышно сквозь удары.
+   Голос всегда один: важная фраза перебивает неважную, неважная при занятом голосе просто пропускается.
+   Один и тот же звук не звучит больше чем в 2 копиях сразу. ---- */
+let sfxBus=null,voxBus=null,duckEQ=null,voxNow=null,voxPrio=0;const LIVE={};
+const VOX=['calib','done','shield','broken','exhausted','light','fled','rest_end'];
+const ls=(k,d)=>{try{return localStorage.getItem(k)??d}catch(e){return d}};
+let VOL=+ls('ironVol',50),MUTED=ls('ironMute','0')==='1';
+const gainOf=()=>MUTED?0:(VOL/100)**2; // квадрат: внизу ползунка очень тихо, удобно под музыку
+function initAudio(){
+  if(ac)return;
+  try{if(navigator.audioSession)navigator.audioSession.type='ambient'}catch(e){} // iPhone: не глушить музыку из наушников
+  ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=gainOf();master.connect(ac.destination);
+  sfxBus=ac.createGain();duckEQ=ac.createBiquadFilter();duckEQ.type='peaking';duckEQ.frequency.value=2500;duckEQ.Q.value=.8;duckEQ.gain.value=0;
+  sfxBus.connect(duckEQ).connect(master);voxBus=ac.createGain();voxBus.gain.value=1.2;voxBus.connect(master);
+  for(const n of VOX){BUF['vox_'+n]=[];fetch('audio/vox/spark_'+n+'_01.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>ac.decodeAudioData(b)).then(d=>BUF['vox_'+n].push(d)).catch(()=>{})}
+  for(const [n,c] of Object.entries(SND)){BUF[n]=[];for(let i=1;i<=c;i++)
+    fetch('audio/game/'+n+'_0'+i+(LOOPS[n]?'.wav':'.mp3')).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>ac.decodeAudioData(b)).then(d=>BUF[n].push(d)).catch(()=>{})}
+}
+const has=n=>BUF[n]&&BUF[n].length>0;
+function snd(n,o={}){
+  if(!ac||!has(n))return null;
+  const s=ac.createBufferSource(),g=ac.createGain();s.buffer=BUF[n][Math.floor(Math.random()*BUF[n].length)];
+  if(o.loop)s.loop=true;else if(!o.bus)s.playbackRate.value=.96+Math.random()*.08; // лёгкий разброс высоты: удары не звучат как пулемёт
+  g.gain.value=o.gain??1;s.connect(g).connect(o.bus||sfxBus);s.start(ac.currentTime+(o.delay||0));
+  if(!o.loop&&!o.bus){const L=LIVE[n]=(LIVE[n]||[]).filter(x=>!x.done);if(L.length>=2)stopSnd(L.shift());L.push(s);s.addEventListener('ended',()=>s.done=true)}
+  return s;
+}
+function stopSnd(s){try{s&&s.stop()}catch(e){}}
+function duck(on,delay=0){if(!sfxBus)return;const t=ac.currentTime+delay;sfxBus.gain.setTargetAtTime(on?.5:1,t,on?.03:.2);duckEQ.gain.setTargetAtTime(on?-6:0,t,on?.03:.2)}
+// фраза Спарка: prio 1 — фоновая (Done, щит), 2 — важная, 3 — ключевая. Возвращает true, если голос «занят» этой ситуацией.
+function vox(n,prio,delay=0){
+  const k='vox_'+n;if(!ac||!S.voice||MUTED||VOL==0||!has(k))return false;
+  if(voxNow){if(prio<=voxPrio&&prio<3)return true;stopSnd(voxNow)} // занято равной или важнее — пропускаем
+  try{speechSynthesis.cancel()}catch(e){}
+  const s=snd(k,{bus:voxBus,delay});voxNow=s;voxPrio=prio;duck(true,delay);
+  s.addEventListener('ended',()=>{if(voxNow===s){voxNow=null;voxPrio=0;duck(false)}});return true;
+}
+function line(n,prio,text,delay=0,force){if(vox(n,prio,delay))$('#callout').textContent=text;else say(text,force)}
+function heart(){const low=st&&!st.over&&st.php>0&&st.php<=40;if(low&&!hb)hb=snd('heartbeat',{loop:true,gain:.8});if(!low&&hb){stopSnd(hb);hb=null}}
+function setVol(v,m){
+  VOL=v;MUTED=m;try{localStorage.setItem('ironVol',v);localStorage.setItem('ironMute',m?'1':'0')}catch(e){}
+  if(master)master.gain.setTargetAtTime(gainOf(),ac.currentTime,.03);
+  $('#vol').value=v;$('#volTxt').textContent=m||v==0?'игра: выкл':'игра '+v+'%';$('#mute').textContent=m||v==0?'🔇':'🔈';
+  if((m||v==0)&&'speechSynthesis' in window)speechSynthesis.cancel();
+}
+function beep(f,d,type,vol){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(vol||.3,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(master);o.start(t);o.stop(t+d)}
+// если файлы не загрузились (например, страница открыта с диска), играют старые писки
+const sfx={
+  hit:k=>{const n={crit:'hammer_crit',heavy:'hammer_heavy',glance:'hammer_glance'}[k]||'hammer_hit';
+    if(has(n))return snd(n);
+    if(k==='crit'){beep(880,.1,'square',.3);setTimeout(()=>beep(1320,.25,'square',.3),90)}else{beep(150,.25,'square',.4);beep(80,.35,'sawtooth',.3)}},
+  shield:()=>has('shield_block')?snd('shield_block'):beep(540,.14,'triangle',.4),
+  broken:heavy=>{if(!has('shield_bounce')){beep(220,.5,'sawtooth',.45);beep(110,.6,'square',.3);return}
+    snd('shield_bounce');snd(heavy?'player_hit_heavy':'player_hit',{delay:.2});snd('done_hurt',{delay:.38});if(heavy)snd('hit_ringing',{delay:.6,gain:.8})},
+  win:()=>has('enemy_fall')?snd('enemy_fall'):[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.35,'triangle',.4),i*150))};
+function say(t,force){$('#callout').textContent=t;if(!S.voice||MUTED||VOL==0||!('speechSynthesis' in window)||(voxNow&&!force))return;const n=performance.now();if(!force&&n-lastSay<1500)return;lastSay=n;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ru-RU';u.rate=1.15;u.volume=VOL/100;speechSynthesis.speak(u)}catch(e){}}
 function setPhase(txt,cls){const p=$('#phase');p.textContent=txt;p.className='phase '+cls}
 function show(id){for(const s of ['start','battle','end'])$('#'+s).hidden=s!==id}
 const r2=x=>Math.round(x*100)/100;
@@ -187,7 +253,7 @@ const r2=x=>Math.round(x*100)/100;
 function newBattle(){
   const hp=S.target*12;
   st={hp,hpMax:hp,sta:100,php:100,reps:0,combo:0,best:0,maxAmp:0,fatigued:false,phase:'rest',cur:null,log:[],raw:[],t0:performance.now()/1000,lastRep:performance.now()/1000,over:false};
-  M.v=0;M.pos=0;M.quiet=0;M.avf=0;spark.length=0;render();
+  M.v=0;M.pos=0;M.quiet=0;M.avf=0;spark.length=0;heart();render();
 }
 function render(){
   $('#hpBar').style.width=(100*st.hp/st.hpMax)+'%';$('#hpTxt').textContent=Math.ceil(st.hp)+' / '+st.hpMax;
@@ -245,12 +311,12 @@ function autoBias(av,t){
   if(st.phase==='rest'){M.bias+=(mean-M.bias)*.05;M.v=0;M.pos=0}
   else M.bias+=(mean-M.bias)*.02;
 }
-function abortRep(){st.phase='rest';st.cur=null;M.v=0;M.pos=0;$('#shield').setAttribute('class','');setPhase('ТЯНИ','ph-rest')}
+function abortRep(){if(st.cur)stopSnd(st.cur.grind);st.phase='rest';st.cur=null;M.v=0;M.pos=0;$('#shield').setAttribute('class','');setPhase('ТЯНИ','ph-rest')}
 function calibrate(prep){
   clearInterval(cdIv);M.mode='count';M.cal=[];M.calT0=0;M.still=[];
   let n=prep;
   setPhase('ПОЛОЖИ ТЕЛЕФОН','ph-rest');
-  say(M.recal?'Поправь телефон. '+prep+' секунды.':'Положи телефон на блоки. У тебя пять секунд.',true);
+  if(M.recal)say('Поправь телефон. '+prep+' секунды.',true);else line('calib',3,'Загружаюсь… замри, не тряси меня секунду.',0,true);
   const tick=()=>{
     if(n>0){$('#callout').textContent='Клади телефон ровно и убери руку… '+n;n--;return}
     clearInterval(cdIv);
@@ -280,7 +346,8 @@ function machine(t){
       break;
     case 'up':
       c.peak=Math.max(c.peak,v);c.pMax=Math.max(c.pMax,M.pos);
-      if(v<T_DN){c.tTop=t;st.phase='top';attack(t)}
+      if(st.fatigued&&!c.grind&&t-c.tUp>.8)c.grind=snd('hammer_grind',{loop:true,gain:.9}); // медленный дожим у отказа
+      if(v<T_DN){stopSnd(c.grind);c.grind=null;c.tTop=t;st.phase='top';attack(t)}
       else if(t-c.tUp>5&&M.steady)abortRep();
       break;
     case 'top':
@@ -314,7 +381,7 @@ function attack(t){
   if(st.reps<=3)st.best=Math.max(st.best,c.peak);
   c.loss=st.best?Math.max(0,1-c.peak/st.best):0;
   if(c.full)st.lastLoss=c.loss; // «падение скорости» считаем только по полным повторам
-  if(st.reps>3&&c.full&&c.loss>=.25)st.fatigued=true;
+  if(st.reps>3&&c.full&&c.loss>=.25){if(!st.fatigued)snd('storm_swell',{gain:.9});st.fatigued=true} // буря = близко к отказу
   let dmg=12*(c.full?1:.4),tag='',crit=false;
   if(st.combo>0)dmg*=1+.1*Math.min(st.combo,5);
   if(st.sta<=0){dmg*=1.6;crit=true;st.sta=100;tag='КРИТ'}else st.sta=Math.min(100,st.sta+40);
@@ -324,7 +391,9 @@ function attack(t){
   const canDie=st.fatigued||st.reps>=20;
   if(hp<=0&&!canDie){hp=Math.max(4,Math.min(st.hp,8));msg='Он не падает, пока ты не выложился. Дожимай!'}
   st.hp=Math.max(0,hp);c.dmg=dmg;
-  anim($('#foe'),'hit');crit?sfx.crit():sfx.hit();
+  const finisher=!crit&&st.fatigued&&c.loss>=.2;
+  anim($('#foe'),'hit');sfx.hit(crit?'crit':!c.full?'glance':finisher?'heavy':'hit');
+  if(finisher&&st.hp-0>0)snd('enemy_stagger',{delay:.35});
   floatTxt((crit?'КРИТ ':'')+'−'+dmg,crit?'crit':'');
   if(!c.full){msg='Недоповтор, урон слабый. Тяни до конца!'}
   if(st.hp<=0){render();return win()}
@@ -333,21 +402,26 @@ function attack(t){
     else if(st.fatigued&&c.loss>=.2)msg='Он шатается! Добивай!';
     else msg=['Есть!','Хорошо!','Ещё!','Попал!'][st.reps%4];
   }
-  say(msg+(st.reps>=20&&!st.fatigued?' Вес лёгкий, в следующем подходе прибавь.':''));
+  if(st.reps>=20&&!st.fatigued&&!st.saidLight){st.saidLight=true;line('light',2,'Скучно… Он нам не ровня.',.3)}
+  else if(!crit&&c.full&&!finisher&&!/Дожимай/.test(msg))line('done',1,'Done!',.25); // молот уже отзвучал — потом голос
+  else say(msg);
   setPhase('ДЕРЖИ','ph-down');render();
 }
+const c0=()=>st.cur||{};
 function shieldHit(n){
   sfx.shield();anim($('#shield'),'bump');
-  st.sta=Math.max(0,st.sta-35);render();
-  if(st.sta<=0&&n>=2)say('Он выдохся — бей!');
+  const was=st.sta;st.sta=Math.max(0,st.sta-35);render();
+  if(was>0&&st.sta<=0)snd('enemy_exhausted',{delay:.15});
+  if(st.sta<=0&&n>=2&&!c0().saidEx){c0().saidEx=true;line('exhausted',3,'Сдулся! Бей, пока не очухался!',.5)}
+  else if(n===1&&(!st.lastShieldLine||performance.now()-st.lastShieldLine>30000)){st.lastShieldLine=performance.now();line('shield',1,'Держи решётку… пусть сам себя измотает.')}
   else $('#callout').textContent=n+'…';
 }
 function finishRep(){
   const c=st.cur;c.ecc=c.tEnd-c.tDown;c.hold=c.tDown-c.tTop;
   $('#sEcc').textContent=c.ecc.toFixed(1);$('#sLoss').textContent=Math.round((st.lastLoss||0)*100)+'%';
   if(c.ecc<ECC_BREAK){
-    st.php-=15;st.combo=0;sfx.broken();$('#shield').setAttribute('class','broken');floatTxt('ЩИТ ПРОБИТ −15','bad');
-    say('Щит пробит! Опускай медленнее, до зелёного сигнала.',true);
+    st.php-=15;st.combo=0;sfx.broken(st.php<=40);heart();$('#shield').setAttribute('class','broken');floatTxt('ЩИТ ПРОБИТ −15','bad');
+    line('broken',3,'Решётку не роняй, она у нас одна!',.9,true); // после отскока, удара и стона
   }else{
     $('#shield').setAttribute('class','');
     if(c.ecc>=ECC_OK)st.combo++;
@@ -361,13 +435,16 @@ function win(){
   setTimeout(()=>endSet('won'),1800);
 }
 function endSet(why){
-  if(!st)return;st.over=true;clearInterval(cdIv);
+  if(!st)return;st.over=true;clearInterval(cdIv);heart();if(st.cur)stopSnd(st.cur.grind);
   if(st.cur&&st.cur.dmg!=null&&!st.log.includes(st.cur))st.log.push(st.cur);
   // п. 4.8: подход брошен, враг жив → кто сильнее потрёпан: он уходит или добивает тебя
   if((why==='left'||why==='stop')&&st.reps>0&&st.hp>0)why=st.php>=st.hp/st.hpMax*100?'fled':'killed';
   const T={won:'Победа',lost:'Ты пал',fled:'Страж ушёл',killed:'Он тебя добил',left:'Страж ушёл',stop:'Подход окончен'}[why];
   const X={won:'Враг повержен на '+st.reps+'-м повторе.',lost:'Щит ломался слишком часто. Опускай вес медленнее.',fled:'Хромая, он скрылся в тумане. Ещё встретитесь.',killed:'Ты опустил оружие, и он этим воспользовался.',left:'Он скрылся в тумане.',stop:'Подход окончен.'}[why];
-  if(why!=='won')say(T+'. '+X,true);
+  ({lost:()=>snd('player_down',{delay:.7}),fled:()=>snd('enemy_retreat'),left:()=>snd('enemy_retreat'),
+    killed:()=>{snd('player_hit_heavy');snd('done_hurt',{delay:.2});snd('player_down',{delay:.6})}})[why]?.();
+  if(why==='fled'||why==='left')line('fled',3,'Ушёл… хромает. Ещё встретимся.',.8,true);
+  else if(why!=='won')say(T+'. '+X,true);
   // двойное дно (п. 7.5): после побега/добивания не объясняем словами, почему
   $('#endTitle').textContent=T;$('#endText').textContent=X+(st.fatigued||why==='fled'||why==='killed'?'':' Скорость подъёма так и не упала заметно — возможно, вес лёгкий или датчик видел движение неточно.');
   const rows=st.log.map((c,i)=>`<tr><td>${i+1}</td><td>${(c.con||0).toFixed(1)}</td><td>${(c.hold||0).toFixed(1)}</td><td>${c.ecc!=null?c.ecc.toFixed(1):'–'}</td><td>${Math.round((c.amp||0)*100)}</td><td>${(c.peak||0).toFixed(2)}</td><td>${Math.round((c.loss||0)*100)}%</td><td>${c.dmg||0}</td></tr>`).join('');
@@ -376,7 +453,7 @@ function endSet(why){
   $('#logBox').value=JSON.stringify(log);
   show('end');restTimer(120);
 }
-function restTimer(s){clearInterval(restIv);let left=s;const f=()=>{$('#timer').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');if(left<=0){clearInterval(restIv);beep(660,.4,'triangle',.4);say('Отдых окончен. Следующий страж ждёт.',true)}left--};f();restIv=setInterval(f,1000)}
+function restTimer(s){clearInterval(restIv);let left=s;const f=()=>{$('#timer').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');if(left<=0){clearInterval(restIv);if(has('rest_end'))snd('rest_end');else beep(660,.4,'triangle',.4);line('rest_end',3,'Слышишь шаги? Он вернулся.',1,true)}left--};f();restIv=setInterval(f,1000)}
 
 /* ---- график скорости ---- */
 const spark=[];
@@ -406,7 +483,7 @@ document.querySelectorAll('[data-sim]').forEach(b=>b.addEventListener('click',()
 /* ---- старт ---- */
 async function start(){
   S.place=$('#place').value;S.target=+$('#target').value;S.voice=$('#voice').value==='1';
-  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
+  try{initAudio();ac.resume()}catch(e){}
   try{wake=await navigator.wakeLock?.request('screen')}catch(e){}
   try{if(typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission){const r=await DeviceMotionEvent.requestPermission();if(r!=='granted')throw 0}}catch(e){}
   window.addEventListener('devicemotion',onMotion);
@@ -418,6 +495,11 @@ $('#stop').addEventListener('click',()=>{clearInterval(cdIv);M.mode='none';endSe
 $('#recal').addEventListener('click',()=>{if(!st||st.over)return;M.recal=1;st.phase='rest';st.cur=null;calibrate(3)});
 $('#again').addEventListener('click',()=>{clearInterval(restIv);start()});
 $('#copy').addEventListener('click',async()=>{const t=$('#logBox');try{await navigator.clipboard.writeText(t.value);$('#copy').textContent='Скопировано'}catch(e){t.select();$('#copy').textContent='Выдели и скопируй вручную'}});
+try{initAudio()}catch(e){} // грузим звуки заранее; играть начнут после первого нажатия
+setVol(VOL,MUTED);
+$('#vol').addEventListener('input',e=>{try{ac&&ac.resume()}catch(_){}setVol(+e.target.value,false)});
+$('#vol').addEventListener('change',()=>sfx.shield()); // отпустил ползунок — слышишь новую громкость
+$('#mute').addEventListener('click',()=>{try{ac&&ac.resume()}catch(_){}setVol(VOL==0?50:VOL,!(MUTED||VOL==0));if(!MUTED)sfx.shield()});
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&st&&!st.over){try{wake=await navigator.wakeLock?.request('screen')}catch(e){}}});
 }
 </script>
