@@ -246,7 +246,7 @@ const sfx={
   broken:heavy=>{if(!has('shield_bounce')){beep(220,.5,'sawtooth',.45);beep(110,.6,'square',.3);return}
     snd('shield_bounce');snd(heavy?'player_hit_heavy':'player_hit',{delay:.2});snd('done_hurt',{delay:.38});if(heavy)snd('hit_ringing',{delay:.6,gain:.8})},
   win:()=>has('enemy_fall')?snd('enemy_fall'):[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.35,'triangle',.4),i*150))};
-function say(t,force){$('#callout').textContent=t;if(!S.voice||MUTED||VOL==0||!('speechSynthesis' in window)||(voxNow&&!force))return;const n=performance.now();if(!force&&n-lastSay<1500)return;lastSay=n;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ru-RU';u.rate=1.15;u.volume=VOL/100;speechSynthesis.speak(u)}catch(e){}}
+function say(t,force){$('#callout').textContent=t} // голос телефона отключён (22.12): говорит только Спарк записанными фразами
 function setPhase(txt,cls){const p=$('#phase');p.textContent=txt;p.className='phase '+cls}
 function show(id){for(const s of ['start','battle','end'])$('#'+s).hidden=s!==id}
 const r2=x=>Math.round(x*100)/100;
