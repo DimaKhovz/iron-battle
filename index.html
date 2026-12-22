@@ -296,7 +296,7 @@ function finishCal(b,timeout){
   if(st){st.phase='rest';st.cur=null;st.lastRep=performance.now()/1000;st.cal=st.cal||[];st.cal.push({t:r2(performance.now()/1000-st.t0),bias:r2(b),timeout})}
   beep(880,.15,'sine',.35);setPhase('ТЯНИ','ph-rest');
   if(timeout)say('Телефон не замер, начинаю так. Он сам подстроится, когда стопка постоит.',true);
-  else say(M.recal?'Готово. Тяни!':'Пустой страж перед тобой. Тяни!',true);
+  else if(M.recal)say('Готово. Тяни!',true);else $('#callout').textContent=''; // старт без слов: сигнал готовности — звук
 }
 /* ---- самоисправление: стопка стоит → подправляем «покой» ---- */
 function autoBias(av,t){
@@ -395,7 +395,7 @@ function attack(t){
   anim($('#foe'),'hit');sfx.hit(crit?'crit':!c.full?'glance':finisher?'heavy':'hit');
   if(finisher&&st.hp-0>0)snd('enemy_stagger',{delay:.35});
   floatTxt((crit?'КРИТ ':'')+'−'+dmg,crit?'crit':'');
-  if(!c.full){msg='Недоповтор, урон слабый. Тяни до конца!'}
+  const glance=!c.full; // недоповтор: только звук скользящего удара, без слов
   if(st.hp<=0){render();return win()}
   if(!msg){
     if(crit)msg='Критический удар!';
@@ -403,6 +403,7 @@ function attack(t){
     else msg=['Есть!','Хорошо!','Ещё!','Попал!'][st.reps%4];
   }
   if(st.reps>=20&&!st.fatigued&&!st.saidLight){st.saidLight=true;line('light',2,'Скучно… Он нам не ровня.',.3)}
+  else if(glance)$('#callout').textContent='';
   else if(!crit&&c.full&&!finisher&&!/Дожимай/.test(msg))line('done',1,'Done!',.25); // молот уже отзвучал — потом голос
   else say(msg);
   setPhase('ДЕРЖИ','ph-down');render();
