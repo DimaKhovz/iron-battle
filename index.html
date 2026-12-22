@@ -196,6 +196,8 @@ const BUF={};let master=null,hb=null;
    Один и тот же звук не звучит больше чем в 2 копиях сразу. ---- */
 let sfxBus=null,voxBus=null,duckEQ=null,voxNow=null,voxPrio=0;const LIVE={};
 const VOX=['calib','done','shield','broken','exhausted','light','fled','rest_end'];
+const VOXN={exhausted:3}; // сколько вариантов фразы; игра чередует их и не повторяет подряд
+const LASTI={};
 const ls=(k,d)=>{try{return localStorage.getItem(k)??d}catch(e){return d}};
 let LANG=ls('ironLang','en'),VOL=+ls('ironVol',50),MUTED=ls('ironMute','0')==='1';
 const gainOf=()=>MUTED?0:(VOL/100)**2; // квадрат: внизу ползунка очень тихо, удобно под музыку
@@ -205,14 +207,14 @@ function initAudio(){
   ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=gainOf();master.connect(ac.destination);
   sfxBus=ac.createGain();duckEQ=ac.createBiquadFilter();duckEQ.type='peaking';duckEQ.frequency.value=2500;duckEQ.Q.value=.8;duckEQ.gain.value=0;
   sfxBus.connect(duckEQ).connect(master);voxBus=ac.createGain();voxBus.gain.value=1.2;voxBus.connect(master);
-  for(const L of ['en','ru'])for(const n of VOX){const k='vox_'+L+'_'+n;BUF[k]=[];fetch('audio/vox/spark_'+(L==='ru'?'ru_':'')+n+'_01.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>ac.decodeAudioData(b)).then(d=>BUF[k].push(d)).catch(()=>{})}
+  for(const L of ['en','ru'])for(const n of VOX){const k='vox_'+L+'_'+n;BUF[k]=[];for(let i=1;i<=(VOXN[n]||1);i++)fetch('audio/vox/spark_'+(L==='ru'?'ru_':'')+n+'_0'+i+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>ac.decodeAudioData(b)).then(d=>BUF[k].push(d)).catch(()=>{})}
   for(const [n,c] of Object.entries(SND)){BUF[n]=[];for(let i=1;i<=c;i++)
     fetch('audio/game/'+n+'_0'+i+(LOOPS[n]?'.wav':'.mp3')).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>ac.decodeAudioData(b)).then(d=>BUF[n].push(d)).catch(()=>{})}
 }
 const has=n=>BUF[n]&&BUF[n].length>0;
 function snd(n,o={}){
   if(!ac||!has(n))return null;
-  const s=ac.createBufferSource(),g=ac.createGain();s.buffer=BUF[n][Math.floor(Math.random()*BUF[n].length)];
+  const s=ac.createBufferSource(),g=ac.createGain(),N=BUF[n].length;let i=Math.floor(Math.random()*N);if(N>1&&i===LASTI[n])i=(i+1+Math.floor(Math.random()*(N-1)))%N;LASTI[n]=i;s.buffer=BUF[n][i];
   if(o.loop)s.loop=true;else if(!o.bus)s.playbackRate.value=.96+Math.random()*.08; // лёгкий разброс высоты: удары не звучат как пулемёт
   g.gain.value=o.gain??1;s.connect(g).connect(o.bus||sfxBus);s.start(ac.currentTime+(o.delay||0));
   if(!o.loop&&!o.bus){const L=LIVE[n]=(LIVE[n]||[]).filter(x=>!x.done);if(L.length>=2)stopSnd(L.shift());L.push(s);s.addEventListener('ended',()=>s.done=true)}
@@ -414,7 +416,8 @@ function shieldHit(n){
   sfx.shield();anim($('#shield'),'bump');
   const was=st.sta;st.sta=Math.max(0,st.sta-35);render();
   if(was>0&&st.sta<=0)snd('enemy_exhausted',{delay:.15});
-  if(st.sta<=0&&n>=2&&!c0().saidEx){c0().saidEx=true;line('exhausted',3,'Сдулся! Бей, пока не очухался!',.5)}
+  if(st.sta<=0&&n>=2&&!c0().saidEx){c0().saidEx=true;
+    if(st.exGap==null||st.reps-st.exRep>=st.exGap){st.exRep=st.reps;st.exGap=2+Math.floor(Math.random()*2);line('exhausted',3,'Враг выдохся — бей!',.5)}}
   else if(n===1&&(!st.lastShieldLine||performance.now()-st.lastShieldLine>30000)){st.lastShieldLine=performance.now();line('shield',1,'Держи решётку… пусть сам себя измотает.')}
   else $('#callout').textContent=n+'…';
 }
