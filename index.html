@@ -180,9 +180,9 @@ const BUF={};let master=null,hb=null;
    Пока Спарк говорит, эффекты тише на 6 дБ и из них вырезана «полоса голоса» (около 2,5 кГц) — слова слышно сквозь удары.
    Голос всегда один: важная фраза перебивает неважную, неважная при занятом голосе просто пропускается.
    Один и тот же звук не звучит больше чем в 2 копиях сразу. ---- */
-let sfxBus=null,voxBus=null,duckEQ=null,voxNow=null,voxPrio=0;const LIVE={};
+let voxI=0,sfxBus=null,voxBus=null,duckEQ=null,voxNow=null,voxPrio=0;const LIVE={};
 const VOX=['calib','done','shield','broken','exhausted','light','fled','rest_end'];
-const VOXN={exhausted:3}; // сколько вариантов фразы; игра чередует их и не повторяет подряд
+const VOXN={exhausted:3,done:2,broken:2}; // сколько вариантов фразы; игра чередует их и не повторяет подряд
 const LASTI={};
 const ls=(k,d)=>{try{return localStorage.getItem(k)??d}catch(e){return d}};
 const L=(ru,en)=>LANG==='ru'?ru:en;
@@ -194,7 +194,7 @@ function initAudio(){
   ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=gainOf();master.connect(ac.destination);
   sfxBus=ac.createGain();duckEQ=ac.createBiquadFilter();duckEQ.type='peaking';duckEQ.frequency.value=2500;duckEQ.Q.value=.8;duckEQ.gain.value=0;
   sfxBus.connect(duckEQ).connect(master);voxBus=ac.createGain();voxBus.gain.value=1.2;voxBus.connect(master);
-  for(const L of ['en','ru'])for(const n of VOX){const k='vox_'+L+'_'+n;BUF[k]=[];for(let i=1;i<=(VOXN[n]||1);i++)fetch('audio/vox/spark_'+(L==='ru'?'ru_':'')+n+'_0'+i+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>ac.decodeAudioData(b)).then(d=>BUF[k].push(d)).catch(()=>{})}
+  for(const L of ['en','ru'])for(const n of VOX){const k='vox_'+L+'_'+n;BUF[k]=[];for(let i=1;i<=(VOXN[n]||1);i++)fetch('audio/vox/spark_'+(L==='ru'?'ru_':'')+n+'_0'+i+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>ac.decodeAudioData(b)).then(d=>{d.vi=i-1;BUF[k].push(d)}).catch(()=>{})}
   for(const [n,c] of Object.entries(SND)){BUF[n]=[];for(let i=1;i<=c;i++)
     fetch('audio/game/'+n+'_0'+i+(LOOPS[n]?'.wav':'.mp3')).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>ac.decodeAudioData(b)).then(d=>BUF[n].push(d)).catch(()=>{})}
 }
@@ -214,10 +214,11 @@ function vox(n,prio,delay=0){
   const k=has('vox_'+LANG+'_'+n)?'vox_'+LANG+'_'+n:'vox_en_'+n;if(!ac||!S.voice||MUTED||VOL==0||!has(k))return false;
   if(voxNow){if(prio<=voxPrio&&prio<3)return true;stopSnd(voxNow)} // занято равной или важнее — пропускаем
   try{speechSynthesis.cancel()}catch(e){}
-  const s=snd(k,{bus:voxBus,delay});voxNow=s;voxPrio=prio;duck(true,delay);
+  const s=snd(k,{bus:voxBus,delay});voxI=s.buffer.vi||0;voxNow=s;voxPrio=prio;duck(true,delay);
   s.addEventListener('ended',()=>{if(voxNow===s){voxNow=null;voxPrio=0;duck(false)}});return true;
 }
-function line(n,prio,text,delay=0,force){if(vox(n,prio,delay))$('#callout').textContent=text;else say(text,force)}
+// text — строка или список по вариантам _01, _02…: на экране тот же вариант, что звучит
+function line(n,prio,text,delay=0,force){const a=[].concat(text);voxI=0;if(vox(n,prio,delay))$('#callout').textContent=a[voxI]||a[0];else say(a[0],force)}
 function heart(){const low=st&&!st.over&&st.php>0&&st.php<=40;if(low&&!hb)hb=snd('heartbeat',{loop:true,gain:.8});if(!low&&hb){stopSnd(hb);hb=null}}
 function setVol(v,m){
   VOL=v;MUTED=m;try{localStorage.setItem('ironVol',v);localStorage.setItem('ironMute',m?'1':'0')}catch(e){}
@@ -397,7 +398,7 @@ function attack(c,weak){
   let msg=crit?L('Критический удар!','Critical hit!'):finisher?L('Он шатается! Добивай!','He\'s wobbling! Take him down!'):st.near>=.7&&!st.fatigued?L('Он не падает, пока ты не выложился. Дожимай!','He won\'t fall until you\'ve given everything. Push!'):'';
   if(st.reps>=15&&!st.fatigued&&!st.saidLight){st.saidLight=true;line('light',2,L('Скучно… Он нам не ровня.','Boring… He\'s no match for us.'),.3)}
   else if(!c.full)$('#callout').textContent=''; // недоповтор: только звук скользящего удара, без слов
-  else if(!msg)line('done',1,L('Дан!','Done!'),.25); // молот уже отзвучал — потом голос
+  else if(!msg)line('done',1,L(['Дан!','Точно в цель!'],['Done!','Right on target!']),.25); // молот уже отзвучал — потом голос
   else say(msg);
   return out;
 }
@@ -413,7 +414,7 @@ function shieldHit(c){
 function broken(c){
   if(!c||c.hurt||st.ended)return;c.hurt=true;
   st.php-=15;st.combo=0;sfx.broken(st.php<=40);heart();floatTxt(L('ЩИТ ПРОБИТ −15','SHIELD BROKEN −15'),'bad');render();
-  line('broken',3,L('Решётку не роняй, она у нас одна!','Don\'t drop the grate — it\'s the only one we\'ve got!'),.9,true); // после отскока, удара и стона
+  line('broken',3,L(['Решётку не роняй, она у нас одна!','Не отпускай! Он только этого и ждёт!'],['Don\'t drop the grate — it\'s the only one we\'ve got!','Don\'t let go! That\'s what he\'s waiting for!']),.9,true); // после отскока, удара и стона
   if(st.php<=0)endSet('lost');
 }
 function finishRep(t){
