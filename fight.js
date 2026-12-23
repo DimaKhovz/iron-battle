@@ -34,7 +34,7 @@ const guard={x:0,y:0,mode:'h',t0:0,
   hit(p){this.mode='x';this.t0=now();this.p=p;this.v=(this.v+1+(Math.random()*2|0))%3},
   fall(){this.mode='f';this.t0=now()},leave(){this.mode='l';this.t0=now()},
   step(dt,t){const s=st?st.stage:0,u=t-this.t0;let x=Math.sin(t*1.1+1)*8,y=Math.sin(t*2.6)*11;if(s===2){x+=26*Math.sin(t*1.7)*Math.sin(t*.9);y+=34+16*Math.sin(t*3.4)*Math.sin(t*1.3)}const bx=x,by=y;let sp=['h',(t*10|0)%12];
-    if(this.mode==='h'&&st&&!st.over&&st.phase==='down'&&st.cur.counted&&t>=this.nextRam-.42&&this.nextRam){this.mode='r';this.t0=t;this.hitDone=false}
+    if(this.mode==='h'&&st&&!st.over&&st.phase==='down'&&st.cur.attacked&&t>=this.nextRam-.42&&this.nextRam){this.mode='r';this.t0=t;this.hitDone=false}
     if(this.mode==='r'){const u=t-this.t0,G=hero.meta().g,T=D.tip[s],tx=G[0]-(D.gAnchor[0]+T[0]),ty=G[1]-(D.gAnchor[1]+T[1]);const over=hero.drop>.62?-70:0;
       if(u<.28){const k=ss(u/.28);x=mix(bx,58,k);y=mix(by,-14,k);sp=['r',Math.min(3,u/.28*4|0)]}else if(u<.42){const k=((u-.28)/.14)**1.7;x=mix(58,tx+over,k);y=mix(-14,ty,k);sp=['r',4+Math.min(5,(u-.28)/.14*6|0)]}
       else{if(!this.hitDone){this.hitDone=true;const f=this.force;this.force=false;if(f)hero.drop=1;contact(f)}const k=ss((u-.42)/.42);x=mix(tx+over+20*Math.sin(cl((u-.42)/.2)*Math.PI),bx,k);y=mix(ty,by,k);sp=k<.55?['r',Math.max(3,9-(k/.55*6|0))]:['h',(t*10|0)%12];if(k>=1){this.mode='h';this.nextRam=t+[.28,.42,.85][s]+.42}}}
