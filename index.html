@@ -92,7 +92,7 @@ textarea{width:100%;height:120px;background:#0a0c10;color:var(--mute);border:1px
       <li data-en="Put the phone on the &lt;b&gt;top plate&lt;/b&gt; of the stack, screen up. Better strap it with a rubber band or tape so it doesn't slide.">Положи телефон на <b>верхний блок</b> стопки, экраном вверх. Лучше прижми резинкой или скотчем, чтобы не соскользнул.</li>
       <li data-en="Turn the sound on: cues are spoken, you don't need to look at the screen. Game volume is the slider at the top: you can make it very quiet so the game plays under your music.">Включи звук: подсказки будут голосом, на экран можно не смотреть. Громкость игры — ползунок вверху экрана: можно сделать совсем тихо, чтобы игра шла под твою музыку.</li>
       <li data-en="Tap &quot;Fight&quot;: you have 5 seconds to place the phone, then &lt;b&gt;don't touch&lt;/b&gt; the machine until the signal (1–2 seconds, sensor setup). If the line on the graph drifts off the edge, tap &quot;Recalibrate&quot;.">Нажми «В бой»: у тебя 5 секунд положить телефон, потом <b>не трогай</b> тренажёр, пока не прозвучит сигнал (1–2 секунды, настройка датчика). Если линия на графике уползла за край — нажми «Перекалибровать».</li>
-      <li data-en="Pull. Plates up is a strike. Let it back &lt;b&gt;under control, about 1.5–2 seconds&lt;/b&gt;: that's the shield, the enemy hits it and tires out. When the shield timer turns &lt;b&gt;green&lt;/b&gt; and a high beep sounds, the shield held and you can lower all the way.">Тяни. Блоки вверх — удар. Отпускай <b>под контролем, около 1,5–2 секунд</b> — щит, враг бьёт в него и выдыхается. Когда таймер щита стал <b>зелёным</b> и прозвучал высокий сигнал — щит выдержал, можно опускать до конца.</li>
+      <li data-en="The first rep only winds up the hammer: the game learns your range. After that, plates up is a strike. Let it back &lt;b&gt;under control, about 1.5–2 seconds&lt;/b&gt;: that's the shield, the enemy hits it and tires out. When the shield timer turns &lt;b&gt;green&lt;/b&gt; and a high beep sounds, the shield held and you can lower all the way.">Первый повтор — только замах: игра узнаёт твой путь. Дальше блоки вверх — удар. Отпускай <b>под контролем, около 1,5–2 секунд</b> — щит, враг бьёт в него и выдыхается. Когда таймер щита стал <b>зелёным</b> и прозвучал высокий сигнал — щит выдержал, можно опускать до конца.</li>
     </ol>
   </div>
   <div class="card">
@@ -159,13 +159,13 @@ textarea{width:100%;height:120px;background:#0a0c10;color:var(--mute);border:1px
 </section>
 
 </div>
-<script src="fight.js?v=430ecc52"></script>
+<script src="fight.js?v=1d6a1077"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
 const S={place:'stack',ex:'face',target:12,voice:true,rel:.85};
 const T_UP=0.12,T_DN=0.06,QUIET=0.15;
-const ECC_OK=1.5,ECC_BREAK=0.8,REF={face:.36,tri:.42,delt:.5,lat:.45}; // щит: хорошо от 1,5 с, пробит быстрее 0,8 с; REF — путь веса, м, до первого повтора
+const ECC_OK=1.5,DROP=.36,LEAD=.2,REF={face:.36,tri:.42,delt:.5,lat:.45}; // щит: хорошо от 1,5 с; пробит, если вес пролетел вниз от 10% до 75% пути быстрее 0,36 с (весь путь быстрее ~0,8 с); LEAD — за сколько до верха срывать удар, с; REF — путь веса, м, до первого повтора
 let st=null,ac=null,wake=null,gotMotion=false,lastSay=0,restIv=null,simQ=[],simIv=null;
 const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),span=q=>{let a=1e9,b=-1e9,s=0;for(const [,x] of q){a=Math.min(a,x);b=Math.max(b,x);s+=x}return[b-a,s/q.length]};
 const M={bias:0,cal:[],mode:'none',calT0:0,still:[],v:0,pos:0,quiet:0,avf:0,lastT:0,sim:false,recal:0};
@@ -237,7 +237,7 @@ const sfx={
     snd('shield_bounce');snd(heavy?'player_hit_heavy':'player_hit',{delay:.2});snd('done_hurt',{delay:.38});if(heavy)snd('hit_ringing',{delay:.6,gain:.8})},
   win:()=>has('enemy_fall')?snd('enemy_fall'):[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.35,'triangle',.4),i*150))};
 function say(t,force){$('#callout').textContent=t} // голос телефона отключён (22.12): говорит только Спарк записанными фразами
-const PH={'ТЯНИ':'PULL','ГОТОВЬСЯ':'GET READY','УДАР!':'STRIKE!','ЩИТ':'SHIELD','ДЕРЖИ':'HOLD','ПОБЕДА':'VICTORY','ПОЛОЖИ ТЕЛЕФОН':'PLACE PHONE','НЕ ДВИГАЙ':'DON\'T MOVE','НЕТ ДАТЧИКА':'NO SENSOR'};
+const PH={'ТЯНИ':'PULL','ГОТОВЬСЯ':'GET READY','УДАР!':'STRIKE!','ЗАМАХ':'WIND UP','ОПУСКАЙ':'LOWER','ЩИТ':'SHIELD','ДЕРЖИ':'HOLD','ПОБЕДА':'VICTORY','ПОЛОЖИ ТЕЛЕФОН':'PLACE PHONE','НЕ ДВИГАЙ':'DON\'T MOVE','НЕТ ДАТЧИКА':'NO SENSOR'};
 function setPhase(txt,cls){const p=$('#phase');if(LANG!=='ru')txt=txt.replace(/^[А-ЯЁ! ]+?(?=( [0-9]|$))/,m=>PH[m]||m);p.textContent=txt;p.className='phase '+cls}
 function show(id){for(const s of ['start','battle','end'])$('#'+s).hidden=s!==id}
 const r2=x=>Math.round(x*100)/100;
@@ -311,6 +311,10 @@ function kfStep(dt){const P=M.P,h=dt*dt/2,F=[[1,dt,-h],[0,1,-dt],[0,0,1]],A=F.ma
   M.P=A.map(r=>F.map(f=>r[0]*f[0]+r[1]*f[1]+r[2]*f[2]));M.P[1][1]+=6e-5*dt;M.P[2][2]+=2e-6*dt}
 function kfSee(i,z,sd){const P=M.P,k=P.map(r=>r[i]/(P[i][i]+sd*sd)),d=z-(i?M.v:M.pos),row=P[i].slice();M.pos+=k[0]*d;M.v+=k[1]*d;M.bias+=k[2]*d*(S.place==='arm'?-1:1);M.P=P.map((r,a)=>r.map((x,b)=>x-k[a]*row[b]))}
 function bottom(){M.bot=false;kfSee(0,0,Math.abs(M.pos)>.15?.15:.05)}
+// путь вниз: датчик иногда занижает подъём на пару сантиметров, поэтому для полного повтора берём не меньше привычного пути
+const pathOf=c=>Math.max(.04,c.amp>=.55*st.maxAmp?Math.max(c.amp,.9*st.maxAmp):c.amp);
+// начало подъёма: чем короче путь веса, тем меньше его скорость, иначе медленный подъём у отказа не заметим
+const tUp=()=>st.reps?cl(.35*st.ref,.06,T_UP):.1;
 const prog=()=>st.cur?(M.pos-st.cur.p0)/st.ref:0;
 function abortRep(){if(st.cur)stopSnd(st.cur.grind);st.phase='rest';st.cur=null;kfSee(1,0,.05);M.bot=true;Fight.go('ret');setPhase('ТЯНИ','ph-rest')}
 function calibrate(prep){
@@ -343,47 +347,59 @@ function machine(t){
   const v=M.v,c=st.cur;
   switch(st.phase){
     case 'rest':
-      if(v>T_UP&&!M.steady){st.phase='up';st.cur=st.rep={tUp:t,peak:v,p0:M.pos,pMax:M.pos,hits:0};Fight.go('up');setPhase('УДАР!','ph-up')}
+      if(v>tUp()&&!M.steady){st.phase='up';const first=!st.reps;st.cur=st.rep={tUp:t,peak:v,p0:M.pos,pMax:M.pos,hits:0,first};Fight.go(first?'warm':'up');setPhase(first?'ЗАМАХ':'УДАР!','ph-up')}
       else if(st.reps>0&&t-st.lastRep>25)endSet('left');
       break;
     case 'up':{
       c.peak=Math.max(c.peak,v);c.pMax=Math.max(c.pMax,M.pos);const p=prog();
       if(st.fatigued&&!c.grind&&!c.tRel&&t-c.tUp>.8)c.grind=snd('hammer_grind',{loop:true,gain:.9}); // медленный дожим у отказа
       // «гибрид» (план 9.10): замах за весом, на S.rel пути молот срывается сам; встал раньше — срыв по замедлению
-      if(!c.tRel&&(p>=S.rel||(p>.55&&v<.45*c.peak)))release(c,t,p);
+      // быстрый подъём: срываем раньше, чтобы молот попал ровно тогда, когда вес пришёл наверх
+      if(!c.first&&!c.tRel&&(p>=S.rel||(p>.55&&v<.45*c.peak)||(p>.5&&toTop(p,v/st.ref)<LEAD)))release(c,t,p);
       if(v<T_DN){c.tTop=t;st.phase='top';topReached(c,t)}
-      else if((!c.attacked&&!c.tRel&&M.quiet>.6&&v<.16)||t-c.tUp>7)abortRep();
+      else if((!c.attacked&&!c.tRel&&M.quiet>.6&&v<Math.max(.03,.5*tUp()))||t-c.tUp>7)abortRep();
       break}
     case 'top':
       c.pMax=Math.max(c.pMax,M.pos);if(v>=0)c.tLastPos=t;
       if(v>T_UP)st.phase='up';
-      else if(v<-T_DN){c.tDown=Math.max(c.tTop,c.tLastPos||t);c.posTop=M.pos;st.phase='down';Fight.go('ret');Fight.down(c.tDown);setPhase('ЩИТ','ph-down')}
+      else if(v<-T_DN){c.tDown=Math.max(c.tTop,c.tLastPos||t);c.posTop=M.pos;st.phase='down';if(!c.first){Fight.go('ret');Fight.down(c.tDown)}setPhase(c.first?'ОПУСКАЙ':'ЩИТ','ph-down')}
       else if(t-c.tTop>8)abortRep();
       break;
     case 'down':{
       const el=t-c.tDown;
       if(el>9){abortRep();break}
+      const q=(c.posTop-M.pos)/pathOf(c);
       if(!c.ok&&el>=ECC_OK&&!c.skip){c.ok=true;beep(990,.12,'sine',.35)}
-      setPhase('ЩИТ '+el.toFixed(1),c.ok?'ph-ok':'ph-down');
+      setPhase((c.first?'ОПУСКАЙ ':'ЩИТ ')+el.toFixed(1),c.ok?'ph-ok':'ph-down');
+      // вес брошен: почти весь путь вниз пролетел слишком быстро. Наказание сразу, а не на следующем подъёме
+      if(!c.q10&&q>=.1)c.q10=t;
+      if(!c.q75&&q>=.75){c.q75=t-c.q10;if(c.q75<DROP&&!c.first&&c.attacked){c.broke=true;Fight.punish()}}
       c.vMin=Math.min(c.vMin||0,v);
-      if(v>-.02||(el>.3&&v>Math.max(-.06,c.vMin*.15))||(el>.4&&M.quiet>.22&&v>c.vMin*.4)){c.tEnd=t;finishRep(t)}
+      // низ: вес пошёл вверх, либо почти весь путь пройден и он встал. Медленный конец опускания — ещё не низ
+      const slow=-v/pathOf(c);
+      if(v>.03||(q>=.8&&slow<.12)||(el>.4&&M.quiet>.35&&slow<.12)){c.tEnd=t;finishRep(t)}
       break}
   }
 }
 /* ---- бой ---- */
+// сколько секунд до верхней точки: подъём идёт плавной волной, по пройденной доле и скорости видно, где мы на ней
+function toTop(p,s){const f=Math.acos(1-2*cl(p,.01,.99));return s>.05?(Math.PI-f)*Math.sin(f)/(2*s):9}
+// первый повтор: герой только заносит молот. Повтор засчитан, а игра узнаёт настоящий путь веса
+function firstRep(c,t){st.reps=1;st.lastRep=t;st.maxAmp=c.amp;st.best=c.peak;st.ref=c.amp;c.n=1;c.full=true;c.loss=0;c.dmg=0;render()}
 function release(c,t,p){stopSnd(c.grind);c.grind=null;c.tRel=t;c.pRel=p;Fight.go('rel')}
 function topReached(c,t){
   stopSnd(c.grind);c.grind=null;c.amp=c.pMax-c.p0;c.con=c.tTop-c.tUp;
   if(c.attacked){st.maxAmp=Math.max(st.maxAmp,c.amp);if(c.full)learnRef(c)}
   // мелкий толчок (меньше трети обычного подъёма) — не повтор, а остановка стопки: игнорируем
   else if(c.amp<.04||c.con<.15||(st.reps>=2&&c.amp<.33*st.maxAmp)){c.skip=true;if(!c.tRel){st.phase='rest';st.cur=null;Fight.go('ret');setPhase('ТЯНИ','ph-rest')}return}
+  else if(c.first){if(st.reps)st.ref=st.maxAmp=c.amp;else firstRep(c,t)}
   else if(!c.tRel){c.weak=true;c.tRel=t;c.pRel=prog();Fight.go('rel',true)}
   setPhase('ДЕРЖИ','ph-down');
 }
 const learnRef=c=>{st.ref=c.n===1?c.amp:st.ref*.5+c.amp*.5};
 // молот коснулся врага. Урон = близость к отказу (план 9.12): главное — падение скорости подъёма, номер повтора один врага не добивает
 function attack(c,weak){
-  if(!c||c.attacked||c.skip||!st||st.over)return null;
+  if(!c||c.first||c.attacked||c.skip||!st||st.over)return null;
   const t=performance.now()/1000;c.attacked=true;c.tHit=t;
   if(c.amp==null){c.amp=c.pMax-c.p0;c.con=t-c.tUp}
   c.n=++st.reps;st.lastRep=t;st.maxAmp=Math.max(st.maxAmp,c.amp);
@@ -430,10 +446,10 @@ function finishRep(t){
   if(!c.attacked)attack(c,c.weak); // экран не успел нарисовать удар (вкладка спала) — повтор всё равно засчитан
   if(st.over)return;
   M.bot=true;M.quiet=0;M.still=[];M.odd=0;st.phase='rest';st.cur=null;Fight.go('rest');setPhase('ТЯНИ','ph-rest');
+  if(c.first&&!c.skip){st.log.push(c);$('#sEcc').textContent=c.ecc.toFixed(1);$('#callout').textContent=L('Молот заряжен. Бей!','Hammer charged. Strike!');render();return}
   if(!c.attacked)return;
   st.log.push(c);$('#sEcc').textContent=c.ecc.toFixed(1);$('#sLoss').textContent=Math.round((st.lastLoss||0)*100)+'%';
-  if(c.ecc<ECC_BREAK||-c.vMin/Math.max(.1,c.amp)>1.9){if(!c.hurt)Fight.punish()}
-  else if(c.ecc>=ECC_OK)st.combo++;
+  if(!c.broke&&c.ecc>=ECC_OK)st.combo++;
   render();
 }
 function win(){
@@ -479,7 +495,7 @@ function drawSpark(){
 requestAnimationFrame(drawSpark);
 
 /* ---- симуляция ---- */
-const PROF={good:{con:1,hold:.4,ecc:3,amp:.4},fast:{con:.9,hold:.2,ecc:.7,amp:.4},grind:{con:2.2,hold:.3,ecc:2.5,amp:.38},partial:{con:.6,hold:.2,ecc:2,amp:.14}};
+const PROF={good:{con:1,hold:.4,ecc:3,amp:.4},fast:{con:.9,hold:.2,ecc:.5,amp:.4},grind:{con:2.2,hold:.3,ecc:2.5,amp:.38},partial:{con:.6,hold:.2,ecc:2,amp:.14}};
 function simRep(p){
   const segs=[['r',.6],['u',p.con],['h',p.hold],['d',p.ecc],['r',.9]];
   for(const [k,d] of segs){const n=Math.round(d*100);for(let i=0;i<n;i++){const ph=Math.PI*i/n;let a=0;

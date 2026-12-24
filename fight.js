@@ -13,18 +13,19 @@ const hero={f:262,lv:0,mode:'rest',drop:0,kick:0,ang:0,av:0,prev:null,fade:0,t:0
   reset(){Object.assign(this,{f:262,mode:'rest',drop:0,kick:0,ang:0,av:0,hurtT:0,low:0})},
   idx(f){const L=D.heroBy.u;let a=0,b=L.length-1;while(b-a>1){const m=a+b>>1;L[m].f<=f?a=m:b=m}return Math.abs(L[a].f-f)<Math.abs(L[b].f-f)?a:b},
   meta(){if(this.f<172)return D.heroBy.u[this.idx(this.f)];const lv=Math.min(this.f>255?3:4,Math.round(cl(this.drop)*4)),L=D.heroBy['s'+lv];return L[Math.round(cl((this.f-172)/90)*(L.length-1))]},
-  go(m,weak){if(m==='up'){this.cross();this.f=57}if(m==='rel')this.weak=!!weak,this.rate=Math.max(weak?16:30,(112-Math.min(this.f,111))/(weak?.36:.2));if(m==='ret'&&this.f<112&&this.mode!=='rel'){this.back=true}else if(m==='ret'){this.back=false;if(this.mode==='rel')this.pend=true}if(m==='rest'&&this.f<112&&!this.back&&this.mode!=='rel'){this.cross();this.f=262}if(this.mode==='rel'&&(m==='ret'||m==='rest')){this.pend=m;return}this.mode=m},
+  go(m,weak){if(m==='up'||m==='warm'){this.cross();this.f=57}if(this.mode==='warm'&&(m==='rest'||m==='ret')){this.cross();this.f=262;this.mode='rest';return}if(m==='rel')this.weak=!!weak,this.rate=Math.max(weak?16:30,(112-Math.min(this.f,111))/(weak?.36:.2));if(m==='ret'&&this.f<112&&this.mode!=='rel'){this.back=true}else if(m==='ret'){this.back=false;if(this.mode==='rel')this.pend=true}if(m==='rest'&&this.f<112&&!this.back&&this.mode!=='rel'){this.cross();this.f=262}if(this.mode==='rel'&&(m==='ret'||m==='rest')){this.pend=m;return}this.mode=m},
   cross(){this.prev=this.last;this.fade=1},
   step(dt,t){const f0=this.f;this.move(dt,t);this.wet(f0,this.f)},
   move(dt,t){
+    if(this.mode==='warm'){const c=st&&st.cur;if(c&&st.phase!=='rest'){const top=57+42*(h=>h/(h+.05))(Math.max(0,c.pMax-c.p0)),q=st.phase==='down'?cl((c.posTop-M.pos)/Math.max(.04,c.amp)):0,h=Math.max(0,M.pos-c.p0),T=st.phase==='down'?mix(top,57,q):57+42*h/(h+.05);this.f+=(T-this.f)*(1-Math.exp(-dt*22));this.chg=cl((this.f-57)/40);if(Math.random()<dt*34*this.chg){const m=D.heroBy.u[this.idx(this.f)].h;sparks(m[0]+rnd(-12,12),m[1]+rnd(-12,12),2,rnd(-.4,.4))}}}
     if(this.mode==='up'){const p=prog(),k=X.rel;const T=p<.6*k/.85?mix(57,99,cl(p/(.6*k/.85))):mix(99,105,cl((p-.6*k/.85)/(k-.6*k/.85)));this.f+=(T-this.f)*(1-Math.exp(-dt*22));this.trem=(M.v<.12&&p>.15)?1:0}
     else this.trem=0;
     if(this.mode==='rel'){const b=this.f;this.f+=this.rate*dt;if(b<111.5&&this.f>=111.5)impact(this.weak);if(this.f>=113){this.f=113;this.mode='hold';if(this.pend){this.mode=this.pend===true?'ret':this.pend;this.pend=null}}}
     else if(this.mode==='hold'){this.f=Math.min(121,this.f+dt*20);this.trem=st&&st.phase==='top'?.6:0}
     else if(this.mode==='ret'){if(this.back){this.f-=dt*70;if(this.f<=57){this.f=262;this.back=false;this.mode='rest'}}else if(this.f<172)this.f+=dt*(62+70*this.drop);else if(st&&st.cur&&st.phase==='down'){const c=st.cur,q=cl((c.posTop-M.pos)/Math.max(.05,c.amp||st.ref));this.f=Math.max(this.f,Math.min(this.f+dt*110,172+90*q))}else this.mode='rest'}
     else if(this.mode==='rest'){if(this.f>=112&&this.f<262)this.f=Math.min(this.drop>.5?244:262,this.f+dt*(this.f<172?130:this.drop>.5?150:70))}
-    // щит падает, если вес идёт вниз слишком быстро: порог — весь путь быстрее ~1,4 с
-    let tg=0;if(st&&st.phase==='down'&&st.cur)tg=cl((-M.v/Math.max(.1,st.cur.amp||st.ref)-1.15)/1.0);if(tg>.8)this.low=t;if((this.low&&t-this.low<.55&&this.mode!=='up'&&this.mode!=='rel')||(this.hurtT&&t-this.hurtT<.6))tg=1;this.drop+=(tg-this.drop)*(1-Math.exp(-dt*(tg>this.drop?11:3.2)));
+    // щит проседает, если вес идёт вниз слишком быстро; падает совсем, только когда правила в index.html решили, что вес брошен
+    let tg=0;if(st&&st.phase==='down'&&st.cur)tg=st.cur.broke?1:cl((-M.v/Math.max(.1,st.cur.amp||st.ref)-1.7)/1.2)*.6;if(tg>.8)this.low=t;if((this.low&&t-this.low<.55&&this.mode!=='up'&&this.mode!=='rel')||(this.hurtT&&t-this.hurtT<.6))tg=1;this.drop+=(tg-this.drop)*(1-Math.exp(-dt*(tg>this.drop?11:3.2)));
     if(this.kick){this.av-=.55*this.kick;this.kick=0}this.av+=(-150*this.ang-13*this.av)*dt;this.ang+=this.av*dt;this.fade=Math.max(0,this.fade-dt*9)},
   // отражение снято отдельной камерой «из-под воды», поэтому стопы сходятся со своим отражением
   mirror(R){const m=this.meta(),c=D.mCrop,one=(n,al)=>{const im=IM['m'+n];if(!im)return;R.save();R.globalAlpha=al;R.translate(300,GY);R.rotate(-this.ang);R.translate(-300,-GY);R.drawImage(im,c[0]+im.ox*2,c[1]+im.oy*2,im.width*2,im.height*2);R.restore()};if(this.fade>0&&this.last&&this.prev&&this.prev!==m){one(this.prev.n,this.fade);one(m.n,1-this.fade)}else one(m.n,1)},
@@ -114,7 +115,7 @@ function impact(weak){const r=X.impact(weak);if(!r)return;const pw=r.pw,h=D.hero
   if(r.from<1&&r.stage>=1)drop(1);if(r.from<2&&r.stage>=2)drop(2);if(r.stage>r.from||r.crit)spk.joy=now()+.3;
   if(r.kill){guard.fall();spk.joy=now();setTimeout(()=>{hero.pend=null;hero.mode='rest'},1000);return}guard.hit(pw)}
 function contact(forced){if(st.over&&!forced)return;const c=st.rep,m=hero.meta().g;
-  if(forced||(hero.drop>.62&&!(c&&c.hurt))){hero.hurtT=now();hero.kick=2.6;shake=14;X.hurt(c);return}
+  if(forced||(c&&c.broke&&!c.hurt)){hero.hurtT=now();hero.kick=2.6;shake=14;X.hurt(c);return}
   sparks(m[0],m[1],st.stage===2?10:22,-1);hero.kick=st.stage===2?.5:1;shake=Math.max(shake,st.stage===2?3:6);X.block(c)}
 let lt=0,cw=0,chh=0;function frame(ms){requestAnimationFrame(frame);if(!D||!X||!cv.offsetParent&&!cv.getClientRects().length)return;st=X.st();if(!st)return;if(Math.abs(cv.clientWidth-cw)>1||Math.abs(cv.clientHeight-chh)>1){cw=cv.clientWidth;chh=cv.clientHeight;size()}const t=now(),dt=cl(t-lt||.016,.001,.05);lt=t;fps+=(1/dt-fps)*.03;
   hero.step(dt,t);guard.step(dt,t);shake*=Math.exp(-dt*9);const sx=shake*Math.sin(t*83),sy=shake*Math.sin(t*67);
