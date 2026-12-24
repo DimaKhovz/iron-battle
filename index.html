@@ -54,7 +54,7 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--cyan);outline-
 #callout{text-align:center;min-height:1.4em;font-size:17px;font-weight:600;text-shadow:0 1px 6px #000}
 #battle details{margin-top:4px}#battle summary{padding:6px 0;min-height:32px}#battle .row>button{background:#12202acc;font-size:15px;padding:0 10px;min-height:44px}#simBox .row{gap:6px}#simBox .row>button{font-size:13px;padding:0 4px;flex:1 1 40%}
 .stats{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:6px;margin:6px 0 0;align-items:end}
-.stats div{text-align:center}.stats div:first-child{text-align:left}
+.stats{transition:opacity .25s}.fly .stats{opacity:0}.stats div{text-align:center}.stats div:first-child{text-align:left}
 .stats b{display:block;font:700 24px/1.1 Oswald,sans-serif}.stats div:first-child b{font-size:58px;line-height:1}
 .stats span{font-size:11px;color:#c3ced6;white-space:nowrap}
 canvas#spark{width:100%;height:34px;opacity:.85;display:block;background:#0a0c10;border:1px solid var(--line);border-radius:10px}
@@ -86,7 +86,7 @@ textarea{width:100%;height:120px;background:#0a0c10;color:var(--mute);border:1px
 
 <section id="start">
   <h1 data-en="Iron: Test Battle">Железо: тестовый бой</h1>
-  <p class="mute" data-en="You against Guard 07. Lifting the weight strikes, a slow return holds the shield.">Ты против Охранника 07. Подъём веса бьёт врага, медленное опускание держит щит.</p>
+  <p class="mute" data-en="You against Guard 07 and the Thief, taking turns. Lifting the weight strikes, a slow return holds the shield.">Ты против Охранника 07 и Воришки, они выходят по очереди. Подъём веса бьёт врага, медленное опускание держит щит.</p>
   <div class="card">
     <ol>
       <li data-en="Put the phone on the &lt;b&gt;top plate&lt;/b&gt; of the stack, screen up. Better strap it with a rubber band or tape so it doesn't slide.">Положи телефон на <b>верхний блок</b> стопки, экраном вверх. Лучше прижми резинкой или скотчем, чтобы не соскользнул.</li>
@@ -115,10 +115,10 @@ textarea{width:100%;height:120px;background:#0a0c10;color:var(--mute);border:1px
 </section>
 
 <section id="battle" hidden>
-  <canvas id="fight" role="img" aria-label="Герой с молотом и щитом против Охранника 07"></canvas>
+  <canvas id="fight" role="img" aria-label="Герой с молотом и щитом против врага"></canvas>
   <div id="arena"></div>
   <div class="top">
-    <div class="name"><b data-en="Guard 07">Охранник 07</b><span class="sm" id="hpTxt"></span></div>
+    <div class="name"><b id="foeName" data-en="Guard 07">Охранник 07</b><span class="sm" id="hpTxt"></span></div>
     <div class="bar hp"><i id="hpBar"></i></div>
     <div class="sm"><span data-en="enemy stamina">выносливость врага</span><span id="staTxt"></span></div>
     <div class="bar sta"><i id="staBar"></i></div>
@@ -159,7 +159,7 @@ textarea{width:100%;height:120px;background:#0a0c10;color:var(--mute);border:1px
 </section>
 
 </div>
-<script src="fight.js?v=1d6a1077"></script>
+<script src="fight.js?v=80bae980"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -173,7 +173,8 @@ const PREP=5,STILL=0.4,CAL_WIN=1.4,CAL_MAX=12; // 5 с положить теле
 let cdIv=null;
 
 /* ---- звук: файлы из audio/game, общий регулятор громкости игры ---- */
-const SND={hammer_hit:8,hammer_heavy:4,hammer_crit:4,hammer_glance:4,hammer_grind:4,shield_block:8,shield_bounce:4,player_hit:4,player_hit_heavy:4,done_hurt:4,hit_ringing:4,heartbeat:4,player_down:4,enemy_exhausted:4,enemy_stagger:4,storm_swell:4,enemy_fall:4,enemy_retreat:4,rest_end:4};
+const SND={hammer_hit:8,hammer_heavy:4,hammer_crit:4,hammer_glance:4,hammer_grind:4,shield_block:8,shield_bounce:4,player_hit:4,player_hit_heavy:4,done_hurt:4,hit_ringing:4,heartbeat:4,player_down:4,enemy_exhausted:4,enemy_stagger:4,storm_swell:4,enemy_fall:4,enemy_retreat:4,rest_end:4,
+  vor_shield:4,vor_body:3,vor_ground:4,vor_burst:4,vor_rummage:4,vor_ouch:4,vor_scared:4,vor_giggle:4,vor_jump:2,vor_slam:4,vor_runwin:1,vor_runfog:1};
 const LOOPS={hammer_grind:1,heartbeat:1}; // петли в wav: mp3 даёт щелчок на стыке
 const BUF={};let master=null,hb=null;
 /* ---- микшер, как в кино: голос главный. Шины: эффекты и голос отдельно.
@@ -232,8 +233,9 @@ const sfx={
   hit:k=>{const n={crit:'hammer_crit',heavy:'hammer_heavy',glance:'hammer_glance'}[k]||'hammer_hit';
     if(has(n))return snd(n);
     if(k==='crit'){beep(880,.1,'square',.3);setTimeout(()=>beep(1320,.25,'square',.3),90)}else{beep(150,.25,'square',.4);beep(80,.35,'sawtooth',.3)}},
-  shield:()=>has('shield_block')?snd('shield_block'):beep(540,.14,'triangle',.4),
-  broken:heavy=>{if(!has('shield_bounce')){beep(220,.5,'sawtooth',.45);beep(110,.6,'square',.3);return}
+  shield:()=>Fight.thief&&has('vor_shield')?snd('vor_shield'):has('shield_block')?snd('shield_block'):beep(540,.14,'triangle',.4),
+  broken:heavy=>{if(Fight.thief&&has('vor_body')){snd('vor_body');snd('done_hurt',{delay:.1});if(heavy)snd('hit_ringing',{delay:.35,gain:.8});return} // банка мимо щита в грудь
+    if(!has('shield_bounce')){beep(220,.5,'sawtooth',.45);beep(110,.6,'square',.3);return}
     snd('shield_bounce');snd(heavy?'player_hit_heavy':'player_hit',{delay:.2});snd('done_hurt',{delay:.38});if(heavy)snd('hit_ringing',{delay:.6,gain:.8})},
   win:()=>has('enemy_fall')?snd('enemy_fall'):[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.35,'triangle',.4),i*150))};
 function say(t,force){$('#callout').textContent=t} // голос телефона отключён (22.12): говорит только Спарк записанными фразами
@@ -242,9 +244,12 @@ function setPhase(txt,cls){const p=$('#phase');if(LANG!=='ru')txt=txt.replace(/^
 function show(id){for(const s of ['start','battle','end'])$('#'+s).hidden=s!==id}
 const r2=x=>Math.round(x*100)/100;
 
+// враги выходят по очереди: сначала охранник, потом Воришка, потом снова охранник (Дима, 24.12)
+let turn=location.hash==='#vor'; // #vor в адресе — для проверки: сразу Воришка
 function newBattle(){
-  const hp=S.target*12;simQ.length=0;
-  st={hp,hpMax:hp,near:0,stage:0,ref:REF[S.ex],loss:0,rep:null,ev:[],sta:100,php:100,reps:0,combo:0,best:0,maxAmp:0,fatigued:false,phase:'rest',cur:null,log:[],raw:[],t0:performance.now()/1000,lastRep:performance.now()/1000,over:false};
+  Fight.pick(turn);const who=$('#foeName');who.dataset.en=Fight.thief?'The Thief':'Guard 07';who.textContent=Fight.thief?L('Воришка','The Thief'):L('Охранник 07','Guard 07');
+  const hp=S.target*12;simQ.length=0;$('#battle').classList.remove('fly');
+  st={hp,hpMax:hp,near:0,stage:0,ref:REF[S.ex],loss:0,rep:null,ev:[],sup:!Fight.thief&&(ls('ironSup','0')!=='1'||Math.random()<1/3),sta:100,php:100,reps:0,combo:0,best:0,maxAmp:0,fatigued:false,phase:'rest',cur:null,log:[],raw:[],t0:performance.now()/1000,lastRep:performance.now()/1000,over:false};
   Object.assign(M,{v:0,pos:0,quiet:0,avf:0,odd:0,q:QUIET,q2:.07,q2t:0});kfInit(.02);spark.length=0;heart();render();Fight.reset();
 }
 function render(){
@@ -347,7 +352,7 @@ function machine(t){
   const v=M.v,c=st.cur;
   switch(st.phase){
     case 'rest':
-      if(v>tUp()&&!M.steady){st.phase='up';const first=!st.reps;st.cur=st.rep={tUp:t,peak:v,p0:M.pos,pMax:M.pos,hits:0,first};Fight.go(first?'warm':'up');setPhase(first?'ЗАМАХ':'УДАР!','ph-up')}
+      if(v>tUp()&&!M.steady){st.phase='up';const first=!st.reps;st.cur=st.rep={tUp:t,peak:v,p0:M.pos,pMax:M.pos,hits:0,first,cand:!first&&supReady()};Fight.go(first?'warm':'up');setPhase(first?'ЗАМАХ':'УДАР!','ph-up')}
       else if(st.reps>0&&t-st.lastRep>25)endSet('left');
       break;
     case 'up':{
@@ -355,7 +360,9 @@ function machine(t){
       if(st.fatigued&&!c.grind&&!c.tRel&&t-c.tUp>.8)c.grind=snd('hammer_grind',{loop:true,gain:.9}); // медленный дожим у отказа
       // «гибрид» (план 9.10): замах за весом, на S.rel пути молот срывается сам; встал раньше — срыв по замедлению
       // быстрый подъём: срываем раньше, чтобы молот попал ровно тогда, когда вес пришёл наверх
-      if(!c.first&&!c.tRel&&(p>=S.rel||(p>.55&&v<.45*c.peak)||(p>.5&&toTop(p,v/st.ref)<LEAD)))release(c,t,p);
+      // супер-удар снизу: к четверти пути по скорости уже видно, что этот подъём добьёт врага. Какую долю пика вес набирает к этой точке, игра узнаёт по прошлым повторам подхода
+      if(!c.v22&&p>=.22){c.v22=v;if(c.cand&&!c.tRel){c.cand=false;const pk=Math.max(c.peak,v/(st.r22||.83));if(st.reps>=19||1-pk/st.best>=.24){c.sup=true;Fight.go('sup')}}}
+      if(!c.first&&!c.tRel&&(p>=(c.sup?Math.max(S.rel,.88):S.rel)||(p>.55&&v<.45*c.peak)||(p>.5&&toTop(p,v/st.ref)<(c.sup?.36:LEAD))))release(c,t,p);
       if(v<T_DN){c.tTop=t;st.phase='top';topReached(c,t)}
       else if((!c.attacked&&!c.tRel&&M.quiet>.6&&v<Math.max(.03,.5*tUp()))||t-c.tUp>7)abortRep();
       break}
@@ -386,9 +393,12 @@ function machine(t){
 function toTop(p,s){const f=Math.acos(1-2*cl(p,.01,.99));return s>.05?(Math.PI-f)*Math.sin(f)/(2*s):9}
 // первый повтор: герой только заносит молот. Повтор засчитан, а игра узнаёт настоящий путь веса
 function firstRep(c,t){st.reps=1;st.lastRep=t;st.maxAmp=c.amp;st.best=c.peak;st.ref=c.amp;c.n=1;c.full=true;c.loss=0;c.dmg=0;render()}
+// добивающий удар возможен: те же условия, что у победы в attack(). Не каждый бой: первая победа всегда с ним, потом примерно каждая третья
+const supReady=()=>st.sup&&Fight.sup&&(st.reps>=19||(st.stage===2&&st.reps>=3&&(st.lastLoss||0)>=.12));
 function release(c,t,p){stopSnd(c.grind);c.grind=null;c.tRel=t;c.pRel=p;Fight.go('rel')}
 function topReached(c,t){
   stopSnd(c.grind);c.grind=null;c.amp=c.pMax-c.p0;c.con=c.tTop-c.tUp;
+  if(c.v22&&c.peak){const r=cl(c.v22/c.peak,.5,1);st.r22=st.r22?st.r22*.6+r*.4:r}
   if(c.attacked){st.maxAmp=Math.max(st.maxAmp,c.amp);if(c.full)learnRef(c)}
   // мелкий толчок (меньше трети обычного подъёма) — не повтор, а остановка стопки: игнорируем
   else if(c.amp<.04||c.con<.15||(st.reps>=2&&c.amp<.33*st.maxAmp)){c.skip=true;if(!c.tRel){st.phase='rest';st.cur=null;Fight.go('ret');setPhase('ТЯНИ','ph-rest')}return}
@@ -411,15 +421,15 @@ function attack(c,weak){
   let crit=false;if(st.sta<=0){crit=true;st.sta=100}else st.sta=Math.min(100,st.sta+40);
   const old=st.hp,from=st.stage,finisher=!crit&&st.fatigued&&c.loss>=.2;
   if(c.full)st.near=Math.max(st.near,Math.min(.95,Math.max(st.reps>3?(c.loss+prev)/2/.25*.95:0,st.reps/S.target*.72)+(crit?.04:0)+.01*Math.min(st.combo,5)));
-  const kill=c.full&&((st.stage===2&&st.reps>3&&c.loss>=.25&&prev>=.12)||st.reps>=20);if(kill)st.near=1;
+  const kill=c.full&&((st.stage===2&&st.reps>3&&c.loss>=(c.sup?.2:.25)&&prev>=.12)||st.reps>=20);if(kill)st.near=1;
   if(st.reps>=3&&st.near>=.25&&st.stage===0)st.stage=1;else if(st.near>=.6&&st.stage===1)st.stage=2; // за один удар — одна стадия
   st.hp=st.hpMax*(1-st.near);c.dmg=Math.max(1,Math.round(old-st.hp));
-  sfx.hit(crit?'crit':!c.full||weak?'glance':finisher||st.stage>from?'heavy':'hit');
-  if((finisher||st.stage>from)&&!kill)snd('enemy_stagger',{delay:.35});
+  sfx.hit(crit||(kill&&c.sup)?'crit':!c.full||weak?'glance':finisher||st.stage>from?'heavy':'hit');
+  if((finisher||st.stage>from)&&!kill&&!Fight.thief)snd('enemy_stagger',{delay:.35});
   floatTxt((crit?L('КРИТ ','CRIT '):'')+'−'+c.dmg,crit?'crit':'');
   const pw=!c.full||weak?.35:cl(st.best?c.peak/st.best:1,.6,1.15)*(crit?1.15:1),out={pw,kill,crit,from,stage:st.stage};
-  render();if(kill){st.log.push(c);win();return out}
-  let msg=crit?L('Критический удар!','Critical hit!'):finisher?L('Он шатается! Добивай!','He\'s wobbling! Take him down!'):st.near>=.7&&!st.fatigued?L('Он не падает, пока ты не выложился. Дожимай!','He won\'t fall until you\'ve given everything. Push!'):'';
+  render();if(kill){st.log.push(c);win(c.sup);return out}
+  let msg=crit?L('Критический удар!','Critical hit!'):finisher?L('Он шатается! Добивай!','He\'s wobbling! Take him down!'):st.near>=.7&&!st.fatigued?Fight.thief?L('Он не сдастся, пока ты не выложился. Дожимай!','He won\'t quit until you\'ve given everything. Push!'):L('Он не падает, пока ты не выложился. Дожимай!','He won\'t fall until you\'ve given everything. Push!'):'';
   if(st.reps>=15&&!st.fatigued&&!st.saidLight){st.saidLight=true;line('light',2,L('Скучно… Он нам не ровня.','Boring… He\'s no match for us.'),.3)}
   else if(!c.full)$('#callout').textContent=''; // недоповтор: только звук скользящего удара, без слов
   else if(!msg)line('done',1,L(['Дан!','Точно в цель!'],['Done!','Right on target!']),.25); // молот уже отзвучал — потом голос
@@ -430,7 +440,7 @@ function attack(c,weak){
 function shieldHit(c){
   sfx.shield();if(c)c.hits++;
   const was=st.sta;st.sta=Math.max(0,st.sta-35);render();
-  if(was>0&&st.sta<=0){snd('enemy_exhausted',{delay:.15});
+  if(was>0&&st.sta<=0){snd(Fight.thief?'vor_scared':'enemy_exhausted',{delay:.15});
     if(st.exGap==null||st.reps-st.exRep>=st.exGap){st.exRep=st.reps;st.exGap=2+Math.floor(Math.random()*2);line('exhausted',3,L('Враг выдохся — бей!','He\'s gassed — hit him!'),.5)}}
   else if(!st.lastShieldLine||performance.now()-st.lastShieldLine>30000){st.lastShieldLine=performance.now();line('shield',1,L('Держи решётку… пусть сам себя измотает.','Hold the grate… let him wear himself out.'))}
 }
@@ -452,31 +462,36 @@ function finishRep(t){
   if(!c.broke&&c.ecc>=ECC_OK)st.combo++;
   render();
 }
-function win(){
-  st.over=true;setTimeout(()=>sfx.win(),120);setPhase('ПОБЕДА','ph-up');
-  say(L('Охранник разбит!','The guard is down!'),true);
-  setTimeout(()=>endSet('won'),3600);
+function win(sup){
+  st.over=true;const me=st,txt=()=>{if(st!==me)return;$('#battle').classList.remove('fly');setPhase('ПОБЕДА','ph-up');say(Fight.thief?L('Мешок пуст! Воришка удирает!','The sack is empty! The thief runs for it!'):L('Охранник разбит!','The guard is down!'),true)};
+  if(sup){if(!M.sim)try{localStorage.setItem('ironSup','1')}catch(e){} // показ супер-удар не «тратит»
+    $('#callout').textContent='';setPhase('','ph-up');$('#battle').classList.add('fly');snd('enemy_stagger',{delay:.5,gain:.8});setTimeout(txt,1600)} // грохот падения — в landed(), когда он ударился о землю
+  else{if(!Fight.thief)setTimeout(()=>sfx.win(),120);txt()}
+  setTimeout(()=>{if(st===me)endSet('won')},sup?4600:3600);
 }
 function endSet(why){
-  if(!st||st.ended)return;st.ended=st.over=true;M.mode='none';simQ.length=0;clearInterval(cdIv);heart();if(st.cur)stopSnd(st.cur.grind);
+  if(!st||st.ended)return;st.ended=st.over=true;const V=Fight.thief;if(st.reps>0)turn=!V;M.mode='none';simQ.length=0;clearInterval(cdIv);heart();if(st.cur)stopSnd(st.cur.grind);
   if(st.cur&&st.cur.attacked&&!st.log.includes(st.cur))st.log.push(st.cur);
   // п. 4.8: подход брошен, враг жив → кто сильнее потрёпан: он уходит или добивает тебя
   if((why==='left'||why==='stop')&&st.reps>0&&st.hp>0)why=st.php>=st.hp/st.hpMax*100?'fled':'killed';
-  const T=(LANG==='ru'?{won:'Победа',lost:'Ты пал',fled:'Охранник ушёл',killed:'Он тебя добил',left:'Охранник ушёл',stop:'Подход окончен'}:{won:'Victory',lost:'You fell',fled:'The guard left',killed:'He finished you',left:'The guard left',stop:'Set over'})[why];
-  const X=(LANG==='ru'?{won:'Враг повержен на '+st.reps+'-м повторе.',lost:'Щит ломался слишком часто. Опускай вес медленнее.',fled:'Он еле держится в воздухе, но улетел. Ещё встретитесь.',killed:'Ты опустил оружие, и он этим воспользовался.',left:'Он улетел.',stop:'Подход окончен.'}:{won:'Enemy down on rep '+st.reps+'.',lost:'The shield broke too often. Lower the weight slower.',fled:'Barely airborne, he got away. You\'ll meet again.',killed:'You lowered your weapon, and he took advantage.',left:'He flew away.',stop:'Set over.'})[why];
-  ({lost:()=>snd('player_down',{delay:.7}),fled:()=>snd('enemy_retreat'),left:()=>snd('enemy_retreat'),
-    killed:()=>{snd('player_hit_heavy');snd('done_hurt',{delay:.2});snd('player_down',{delay:.6})}})[why]?.();
-  if(why==='fled'||why==='left')line('fled',3,L('Ушёл… хромает. Ещё встретимся.','He\'s gone… limping. We\'ll meet again.'),.8,true);
+  const T_=(LANG==='ru'?{won:'Победа',lost:'Ты пал',fled:'Охранник ушёл',killed:'Он тебя добил',left:'Охранник ушёл',stop:'Подход окончен'}:{won:'Victory',lost:'You fell',fled:'The guard left',killed:'He finished you',left:'The guard left',stop:'Set over'});
+  const X_=(LANG==='ru'?{won:'Враг повержен на '+st.reps+'-м повторе.',lost:'Щит ломался слишком часто. Опускай вес медленнее.',fled:'Он еле держится в воздухе, но улетел. Ещё встретитесь.',killed:'Ты опустил оружие, и он этим воспользовался.',left:'Он улетел.',stop:'Подход окончен.'}:{won:'Enemy down on rep '+st.reps+'.',lost:'The shield broke too often. Lower the weight slower.',fled:'Barely airborne, he got away. You\'ll meet again.',killed:'You lowered your weapon, and he took advantage.',left:'He flew away.',stop:'Set over.'});
+  if(V)Object.assign(T_,LANG==='ru'?{fled:'Воришка удрал',left:'Воришка удрал'}:{fled:'The thief got away',left:'The thief got away'}),Object.assign(X_,LANG==='ru'?{won:'Мешок пуст, Воришка удрал на '+st.reps+'-м повторе.',fled:'Мешок ещё не пуст. Ещё встретитесь.',left:'Он убежал в туман.'}:{won:'The sack is empty. He ran on rep '+st.reps+'.',fled:'His sack isn\'t empty yet. You\'ll meet again.',left:'He ran off into the fog.'});
+  const T=T_[why],X=X_[why];
+  ({lost:()=>snd('player_down',{delay:.7}),fled:()=>V||snd('enemy_retreat'),left:()=>V||snd('enemy_retreat'),
+    killed:()=>{if(V){snd('vor_slam',{delay:.68});snd('done_hurt',{delay:.8});snd('player_down',{delay:1.15});return}snd('player_hit_heavy');snd('done_hurt',{delay:.2});snd('player_down',{delay:.6})}})[why]?.();
+  if(V&&(why==='fled'||why==='left'))say(L('Удрал с мешком! Ещё встретимся.','He got away with the sack! We\'ll meet again.'),true); // записанная фраза «хромает» только про охранника
+  else if(why==='fled'||why==='left')line('fled',3,L('Ушёл… хромает. Ещё встретимся.','He\'s gone… limping. We\'ll meet again.'),.8,true);
   else if(why!=='won')say(T+'. '+X,true);
   // двойное дно (п. 7.5): после побега/добивания не объясняем словами, почему
   $('#endTitle').textContent=T;$('#endText').textContent=X+(st.fatigued||why==='fled'||why==='killed'?'':L(' Скорость подъёма так и не упала заметно — возможно, вес лёгкий или датчик видел движение неточно.',' Lifting speed never dropped noticeably — the weight may be light or the sensor saw the motion inaccurately.'));
   const rows=st.log.map((c,i)=>`<tr><td>${i+1}</td><td>${(c.con||0).toFixed(1)}</td><td>${(c.hold||0).toFixed(1)}</td><td>${c.ecc!=null?c.ecc.toFixed(1):'–'}</td><td>${Math.round((c.amp||0)*100)}</td><td>${(c.peak||0).toFixed(2)}</td><td>${Math.round((c.loss||0)*100)}%</td><td>${c.dmg||0}</td></tr>`).join('');
   $('#tbl').innerHTML=(LANG==='ru'?'<tr><th>#</th><th>подъём, с</th><th>пауза, с</th><th>негатив, с</th><th>ампл., см</th><th>пик, м/с</th><th>падение</th><th>урон</th></tr>':'<tr><th>#</th><th>pull, s</th><th>pause, s</th><th>lowering, s</th><th>range, cm</th><th>peak, m/s</th><th>loss</th><th>damage</th></tr>')+rows;
-  const tt=x=>x==null?null:r2(x-st.t0),log={v:2,when:new Date().toString(),ua:navigator.userAgent,fps:Fight.fps,sim:M.sim,ex:S.ex,rel:S.rel,place:S.place,target:S.target,result:why,cal:st.cal||[],reps:st.log.map(c=>({con:r2(c.con||0),hold:r2(c.hold||0),ecc:c.ecc!=null?r2(c.ecc):null,amp:r2(c.amp||0),peak:r2(c.peak||0),loss:r2(c.loss||0),dmg:c.dmg||0,hits:c.hits,hurt:!!c.hurt,pRel:r2(c.pRel||0),t:[c.tUp,c.tRel,c.tHit,c.tTop,c.tDown,c.tEnd].map(tt)})),raw:st.raw};
+  const tt=x=>x==null?null:r2(x-st.t0),log={v:2,when:new Date().toString(),ua:navigator.userAgent,fps:Fight.fps,sim:M.sim,foe:V?'thief':'guard',ex:S.ex,rel:S.rel,place:S.place,target:S.target,result:why,cal:st.cal||[],reps:st.log.map(c=>({con:r2(c.con||0),hold:r2(c.hold||0),ecc:c.ecc!=null?r2(c.ecc):null,amp:r2(c.amp||0),peak:r2(c.peak||0),loss:r2(c.loss||0),dmg:c.dmg||0,hits:c.hits,hurt:!!c.hurt,pRel:r2(c.pRel||0),t:[c.tUp,c.tRel,c.tHit,c.tTop,c.tDown,c.tEnd].map(tt)})),raw:st.raw};
   $('#logBox').value=JSON.stringify(log);
   // сначала видно, чем кончилось (улетел или ударил), потом итоги
   const me=st;if(why==='fled'||why==='left')Fight.away();else if(why==='killed')Fight.punish();
-  setTimeout(()=>{if(st===me){show('end');restTimer(120)}},['fled','left','lost','killed'].includes(why)?1400:0);
+  setTimeout(()=>{if(st===me){show('end');restTimer(120)}},V&&(why==='fled'||why==='left')?2600:V&&why==='killed'?1900:['fled','left','lost','killed'].includes(why)?1400:0);
 }
 function restTimer(s){clearInterval(restIv);let left=s;const f=()=>{$('#timer').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');if(left<=0){clearInterval(restIv);if(has('rest_end'))snd('rest_end');else beep(660,.4,'triangle',.4);line('rest_end',3,L('Слышишь шаги? Он вернулся.','Hear those footsteps? He\'s back!'),1,true)}left--};f();restIv=setInterval(f,1000)}
 
@@ -519,7 +534,7 @@ async function start(demo){
   M.mode='run';setPhase('ТЯНИ','ph-rest');const n=S.target,amp=REF[S.ex]; // показ: подход с растущей усталостью, на 5-м повторе вес брошен
   for(let i=0;i<n;i++)simRep({con:.95+(i/(n-1))**2.2,hold:i%4===2?1.2:.3,ecc:i===4?.6:2.6,amp});
 }
-Fight.init({M,st:()=>st,get rel(){return S.rel},impact:w=>attack(st.rep,w||(st.rep&&st.rep.weak)),block:shieldHit,hurt:broken});
+Fight.init({M,st:()=>st,get rel(){return S.rel},impact:w=>attack(st.rep,w||(st.rep&&st.rep.weak)),block:shieldHit,hurt:broken,land:()=>sfx.win(),cue:(n,delay=0,gain=1)=>snd(n,{delay,gain})});
 const GO=$('#go'),loadFight=()=>Fight.load(p=>{GO.disabled=p<1;GO.textContent=p<1?L('Загрузка ','Loading ')+Math.round(p*100)+'%':L('В бой','Fight')}).catch(e=>{GO.disabled=false;GO.textContent=L('Повторить загрузку','Retry loading');$('#startErr').textContent=L('Картинки боя не загрузились. Проверь интернет и нажми ещё раз.','Battle graphics failed to load. Check the connection and try again.');throw e});
 loadFight().catch(()=>{});
 GO.addEventListener('click',()=>start(false));$('#demo').addEventListener('click',()=>start(true));
@@ -533,7 +548,7 @@ setVol(VOL,MUTED);
 // язык всего приложения: текст и голос. Русский текст хранится в data-ru, английский в data-en
 const applyLang=()=>{document.documentElement.lang=LANG;document.title=L('Железо — тестовый бой','Iron — Test Battle');
   document.querySelectorAll('[data-en]').forEach(el=>{if(el.dataset.ru==null)el.dataset.ru=el.innerHTML;el.innerHTML=LANG==='ru'?el.dataset.ru:el.dataset.en});
-  $('#fight').setAttribute('aria-label',L('Герой с молотом и щитом против Охранника 07','Hero with a hammer and shield against Guard 07'));if(!Fight.ready)$('#go').textContent=L('Загрузка…','Loading…');setVol(VOL,MUTED)};
+  $('#fight').setAttribute('aria-label',L('Герой с молотом и щитом против врага','Hero with a hammer and shield against an enemy'));if(!Fight.ready)$('#go').textContent=L('Загрузка…','Loading…');setVol(VOL,MUTED)};
 const showLang=()=>{$('#lang').textContent=LANG.toUpperCase();$('#lang').title=L('Язык: русский','Language: English');applyLang()};showLang();
 $('#lang').addEventListener('click',()=>{LANG=LANG==='en'?'ru':'en';try{localStorage.setItem('ironLang',LANG)}catch(e){}showLang();try{ac&&ac.resume()}catch(_){}vox('done',3)}); // нажал — сразу слышишь голос на новом языке
 $('#vol').addEventListener('input',e=>{try{ac&&ac.resume()}catch(_){}setVol(+e.target.value,false)});
