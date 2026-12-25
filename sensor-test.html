@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Железо — проверка датчика</title>
+<style>
+:root{--bg:#0b0d12;--panel:#151922;--line:#262c39;--ink:#eef1f6;--mute:#a0a8b8;--cyan:#6fe3ff;--gold:#ffc23d;--red:#ff7a80;--green:#43d68f}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,"Segoe UI",Roboto,sans-serif}
+main{max-width:560px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:28px;line-height:1.15;margin:0 0 6px}h2{font-size:19px;margin:0 0 8px}
+p{margin:.5em 0}.mute{color:var(--mute);font-size:15px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
+button{font:600 17px/1.2 system-ui,sans-serif;border:0;border-radius:12px;min-height:48px;padding:10px 18px;cursor:pointer;color:#111;background:var(--gold)}
+button.ghost{background:transparent;color:var(--ink);border:1px solid #465069}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+#state{font-size:20px;font-weight:700}.ok{color:var(--green)}.bad{color:var(--red)}.wait{color:var(--gold)}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}.nums b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.nums span{color:var(--mute);font-size:14px}
+#count{font-size:88px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+canvas{display:block;width:100%;height:110px;margin-top:10px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}td,th{text-align:right;padding:5px 4px;border-top:1px solid var(--line)}th{color:var(--mute);font-weight:500;border:0}td:first-child,th:first-child{text-align:left}
+label{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px}
+input,select{font:inherit;background:#0e1118;color:var(--ink);border:1px solid #465069;border-radius:10px;padding:10px 12px;min-height:44px}input[type=number]{width:96px}
+#game{position:fixed;inset:0;background:var(--bg);z-index:5;display:flex;flex-direction:column}#game iframe{flex:1;border:0;width:100%}
+#bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 12px;border-bottom:1px solid var(--line);font-size:15px}#bar button{min-height:44px;font-size:15px}
+</style>
+</head>
+<body>
+<main>
+<h1>Проверка датчика</h1>
+<p class="mute">WitMotion WT9011DCL. Открывай на Android в Chrome.</p>
+
+<section class="card">
+  <h2>1. Подключение</h2>
+  <div id="state" role="status">Не подключён</div>
+  <p id="hint" class="mute">Включи датчик и Bluetooth на телефоне, потом нажми «Подключить» и выбери в списке имя на WT.</p>
+  <div class="row"><button id="connect">Подключить</button><button id="all" class="ghost" hidden>Показать все устройства</button><button id="off" class="ghost" hidden>Отключить</button><button id="sim" class="ghost">Показать без датчика</button></div>
+  <div class="nums"><div><b id="hz">–</b><span>раз в секунду</span></div><div><b id="bat">–</b><span>батарея</span></div><div><b id="drops">0</b><span>обрывов</span></div></div>
+</section>
+
+<section class="card">
+  <h2>2. Повторы</h2>
+  <div id="count">0</div>
+  <p id="still" class="mute">Данных пока нет.</p>
+  <canvas id="plot" role="img" aria-label="График скорости вверх и вниз"></canvas>
+  <p class="mute">Линия выше середины: вес идёт вверх. Ниже: вниз. Между повторами внизу делай паузу в полсекунды.</p>
+  <table id="tbl" hidden><thead><tr><th>№</th><th>вверх, с</th><th>пауза, с</th><th>вниз, с</th><th>путь, см</th></tr></thead><tbody></tbody></table>
+  <div class="row"><button id="zero" class="ghost">Начать счёт заново</button></div>
+</section>
+
+<section class="card">
+  <h2>3. Запись для настройки</h2>
+  <p class="mute">Запиши подход и укажи, сколько повторов сделал на самом деле. По этому файлу я подстрою игру.</p>
+  <label>Упражнение <input id="ex" value="бицепс, гантель" maxlength="60"></label>
+  <label>Повторов на самом деле <input id="real" type="number" min="0" max="99" inputmode="numeric"></label>
+  <div class="row"><button id="rec" disabled>Начать запись</button><button id="save" class="ghost" disabled>Сохранить файл</button></div>
+  <p id="recTxt" class="mute"></p>
+</section>
+
+<section class="card">
+  <h2>4. Игра с датчиком</h2>
+  <p class="mute">Откроется обычный бой, но движение пойдёт с этого датчика. Там написано «положи телефон»: это про датчик. Закрепи его и не двигай, пока не прозвучит сигнал.</p>
+  <div class="row"><button id="play" disabled>Открыть бой</button></div>
+</section>
+</main>
+<div id="game" hidden><div id="bar"><span id="barTxt"></span><button id="close" class="ghost">Закрыть бой</button></div></div>
+
+<script src="sensor.js"></script>
+<script>
+const $=s=>document.querySelector(s),{Sensor,Reps}=IronSensor;
+let live=false,sim=null,rec=null,saved=null,drops=0,wake=null,frame=null,queue=[];
+const pts=[],reps=new Reps(r=>{
+  $('#count').textContent=r.n;navigator.vibrate&&navigator.vibrate(60);
+  const f=(x,d=1)=>x.toFixed(d).replace('.',','),tr=document.createElement('tr');
+  for(const x of [r.n,f(r.up),f(r.hold),f(r.down),Math.round(r.amp*100)]){const td=document.createElement('td');td.textContent=x;tr.append(td)}
+  $('#tbl').hidden=false;$('#tbl tbody').prepend(tr);
+});
+const STATE={choose:['Выбери датчик в списке…','wait'],connecting:['Подключаюсь…','wait'],on:['Подключён','ok'],lost:['Связь пропала, подключаю снова…','wait'],silent:['Подключён, но данных нет','bad'],off:['Не подключён','']};
+function state(k){const [t,c]=STATE[k];$('#state').textContent=t;$('#state').className=c;$('#barTxt').textContent='Датчик: '+t.toLowerCase();
+  live=k==='on'||(live&&k==='silent');const busy=['choose','connecting','lost'].includes(k);
+  $('#connect').hidden=live||k==='lost';$('#connect').disabled=busy;$('#off').hidden=!live&&k!=='lost';$('#sim').hidden=live||busy;$('#rec').disabled=!live&&!rec;$('#play').disabled=!live;
+  if(k==='on')$('#hint').textContent='Покрути датчик в руке: график должен ожить. Потом положи на секунду и делай повторы.';
+  if(k==='silent')$('#hint').textContent='Выключи и включи датчик, затем подключи его снова.';
+}
+const sensor=new Sensor({state,drop:()=>{$('#drops').textContent=++drops},
+  battery:b=>{$('#bat').textContent=b.percent==null?b.volt.toFixed(2)+' В':b.percent+'%'},
+  motion:m=>{reps.step(m);pts.push(reps.v);if(pts.length>300)pts.shift();
+    if(rec)rec.data.push([+(m.t-rec.t0).toFixed(3),...['ax','ay','az','wx','wy','wz'].map(k=>+m.raw[k].toFixed(2))]);
+    if(frame)queue.push(m)}});
+
+async function connect(all){
+  $('#hint').textContent='';
+  try{await sensor.connect(all);try{wake=await navigator.wakeLock?.request('screen')}catch(e){}}
+  catch(e){sensor.want=false;state('off');$('#all').hidden=false;
+    $('#hint').textContent=e.message==='not-witmotion'?'Это другое устройство. Выбери то, чьё имя начинается на WT.':e.name==='NotFoundError'?'Датчик не выбран. Если его нет в списке: проверь, что он включён, заряжен и не подключён к другому приложению. На Android для поиска должна быть включена геолокация.':'Не получилось подключиться. Выключи и включи датчик и попробуй ещё раз. ('+(e.message||e.name)+')'}
+}
+$('#connect').onclick=()=>connect(false);$('#all').onclick=()=>connect(true);
+$('#off').onclick=()=>{if(sim){clearInterval(sim);sim=null;state('off')}else sensor.disconnect();$('#hint').textContent='Датчик отключён.';$('#hz').textContent='–'};
+if(!Sensor.supported()){$('#connect').disabled=true;state('off');$('#connect').disabled=true;$('#hint').textContent=/iPhone|iPad/.test(navigator.userAgent)?'На iPhone датчик в браузере не подключается. Открой страницу на Android в Chrome.':!isSecureContext?'Открой страницу по ссылке https.':'Этот браузер не умеет подключать датчик. Открой страницу в Chrome.'}
+$('#zero').onclick=()=>{reps.clear();$('#count').textContent=0;$('#tbl').hidden=true;$('#tbl tbody').textContent=''};
+
+/* показ без датчика: настоящие пакеты байтов, как от WitMotion, только придуманные */
+function startSim(){
+  sensor.hz=50;sensor.reset();state('on');$('#hint').textContent='Это показ без датчика: данные придуманные.';$('#bat').textContent='–';
+  const t0=performance.now()/1000;let i=0;const cyc=[[1.5,0],[1,1],[.4,0],[2.5,-1]],L=5.4;
+  const pos=t=>{let u=t%L,p=0;for(const [d,k] of cyc){const q=Math.min(1,u/d);p+=k*(1-Math.cos(Math.PI*q))/2;u-=d;if(u<=0)break}return p};
+  const pk=t=>{const e=.001,p=pos(t),az=9.81+.4*(pos(t+e)-2*p+pos(t-e))/e/e,th=.3+1.2*p,w=1.2*(pos(t+e)-pos(t-e))/2/e*57.2958,n=()=>(Math.random()-.5)*.08;
+    const b=[0x55,0x61];for(const x of [n()/157,(az*Math.sin(th)+n())/157,(az*Math.cos(th)+n())/157,w/2000,0,0,0,0,0]){const s=Math.round(x*32768)&0xffff;b.push(s&255,s>>8)}return b};
+  sim=setInterval(()=>{const now=performance.now()/1000-t0;while(i/50<now){sensor.bytes(pk(i/50));i++}},40);
+}
+$('#sim').onclick=startSim;
+
+$('#rec').onclick=()=>{
+  if(rec){saved={v:1,sensor:sim?'sim':'WT9011DCL',when:new Date().toString(),ex:$('#ex').value,hz:sensor.rate(),counted:reps.n,log:reps.log,cols:['t','ax','ay','az','wx','wy','wz'],data:rec.data};rec=null;$('#rec').textContent='Записать ещё раз';$('#rec').disabled=!live;$('#save').disabled=false;$('#recTxt').textContent='Записано '+Math.round((saved.data.at(-1)||[0])[0])+' с. Укажи настоящее число повторов и сохрани файл.'}
+  else{$('#zero').click();rec={t0:performance.now()/1000,data:[]};$('#rec').textContent='Остановить запись';$('#save').disabled=true}
+};
+$('#save').onclick=async()=>{
+  saved.real=$('#real').value===''?null:+$('#real').value;saved.ex=$('#ex').value;
+  const name='датчик-'+new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')+'.json',a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(saved)],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  $('#recTxt').textContent='Файл «'+name+'» сохранён в «Загрузки». Пришли его мне в чат.';
+};
+
+/* бой: сама игра не меняется. Датчик телефона в ней глушим, вместо него подаём отсчёты WitMotion */
+$('#play').onclick=()=>{
+  frame=document.createElement('iframe');frame.allow='autoplay; screen-wake-lock; accelerometer; gyroscope';frame.src='index.html';queue=[];
+  frame.onload=()=>{const w=frame.contentWindow,add=w.addEventListener.bind(w);w.addEventListener=(n,...r)=>{if(n!=='devicemotion')add(n,...r)}};
+  $('#game').append(frame);$('#game').hidden=false;$('#barTxt').textContent='Датчик: подключён';document.body.style.overflow='hidden';
+};
+$('#close').onclick=()=>{frame.remove();frame=null;queue=[];$('#game').hidden=true;document.body.style.overflow=''};
+// отдаём отсчёты ровно, а не пачками, с запасом 40 мс
+setInterval(()=>{if(!frame)return;const g=frame.contentWindow&&frame.contentWindow.__iron,now=performance.now()/1000;
+  while(queue.length&&queue[0].t+.04<=now){const m=queue.shift();if(g)g.onMotion(m)}},5);
+
+setInterval(()=>{if(!live)return;$('#hz').textContent=Math.round(sensor.rate())||'–';
+  $('#still').textContent=reps.st==='up'?'Вверх':reps.st==='top'?'Верхняя точка':reps.st==='down'?'Вниз':reps.still?'Стоит. Можно начинать.':'Движется…';
+  if(rec)$('#recTxt').textContent='Идёт запись: '+Math.round(performance.now()/1000-rec.t0)+' с'},200);
+(function draw(){const c=$('#plot'),d=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;if(c.width!==Math.round(W*d)){c.width=Math.round(W*d);c.height=Math.round(H*d)}
+  const x=c.getContext('2d');x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,W,H);x.strokeStyle='#39425a';x.beginPath();x.moveTo(0,H/2);x.lineTo(W,H/2);x.stroke();
+  x.strokeStyle='#6fe3ff';x.lineWidth=2;x.beginPath();pts.forEach((v,i)=>{const X=i/299*W,Y=H/2-Math.max(-1,Math.min(1,v))*(H/2-3);i?x.lineTo(X,Y):x.moveTo(X,Y)});x.stroke();requestAnimationFrame(draw)})();
+document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&live)try{wake=await navigator.wakeLock?.request('screen')}catch(e){}});
+</script>
+</body>
+</html>
