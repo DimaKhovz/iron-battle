@@ -250,7 +250,7 @@ function newBattle(){
   Fight.pick(turn);const who=$('#foeName');who.dataset.en=Fight.thief?'The Thief':'Guard 07';who.textContent=Fight.thief?L('Воришка','The Thief'):L('Охранник 07','Guard 07');
   const hp=S.target*12;simQ.length=0;$('#battle').classList.remove('fly');
   st={hp,hpMax:hp,near:0,stage:0,ref:REF[S.ex],loss:0,rep:null,ev:[],sup:!Fight.thief&&(ls('ironSup','0')!=='1'||Math.random()<1/3),sta:100,php:100,reps:0,combo:0,best:0,maxAmp:0,fatigued:false,phase:'rest',cur:null,log:[],raw:[],t0:performance.now()/1000,lastRep:performance.now()/1000,over:false};
-  Object.assign(M,{v:0,pos:0,quiet:0,avf:0,odd:0,q:QUIET,q2:.07,q2t:0});kfInit(.02);spark.length=0;heart();render();Fight.reset();
+  Object.assign(M,{win:[],hold:false,resT:0,v:0,pos:0,quiet:0,avf:0,odd:0,q:QUIET,q2:.07,q2t:0});kfInit(.02);spark.length=0;heart();render();Fight.reset();
 }
 function render(){
   $('#hpBar').style.width=(100*st.hp/st.hpMax)+'%';$('#hpTxt').textContent=st.hp<=0?L('разбит','destroyed'):[L('цел','intact'),L('побит','damaged'),L('выдохся','worn out')][st.stage];
@@ -291,7 +291,7 @@ function calSample(av,t){
 function finishCal(b,timeout){
   let f=b,q=[],pt=M.cal[0][0];for(const [t,x] of M.cal){f+=(x-f)*(1-Math.exp(-(t-pt)/.045));pt=t;q.push([t,f])}
   const w=span(q)[0]; // шум самого телефона в покое: по нему отличаем паузу от медленного движения
-  Object.assign(M,{bias:b,mode:'run',v:0,pos:0,avf:0,quiet:0,still:q,sf:b,sT:0,odd:0,nf:timeout?.2:cl(w*1.7,.07,.2),q:cl(w*.7,QUIET,.4),q2:cl(w*.6,.04,.4)});kfInit(timeout?.08:Math.max(.004,w*.08));
+  Object.assign(M,{win:[],hold:false,resT:0,bias:b,mode:'run',v:0,pos:0,avf:0,quiet:0,still:q,sf:b,sT:0,odd:0,nf:timeout?.2:cl(w*1.7,.07,.2),q:cl(w*.7,QUIET,.4),q2:cl(w*.6,.04,.4)});kfInit(timeout?.08:Math.max(.004,w*.08));
   if(st){st.phase='rest';st.cur=null;st.lastRep=performance.now()/1000;st.cal=st.cal||[];st.cal.push({t:r2(performance.now()/1000-st.t0),bias:r2(b),timeout})}
   beep(880,.15,'sine',.35);setPhase('ТЯНИ','ph-rest');
   if(timeout)say(L('Телефон не замер, начинаю так. Он сам подстроится, когда стопка постоит.','Phone never settled, starting anyway. It will adjust once the stack rests.'),true);
@@ -304,6 +304,9 @@ function autoBias(av,t){
   M.still.push([t,M.sf]);while(t-M.still[0][0]>.8)M.still.shift();
   if(t-M.still[0][0]<.45)return;
   const [w,m]=span(M.still);if(w>=M.nf)return;
+  // вес «едет», а ускорение ровное: на самом деле всё стоит, ноль сбит (телефон сдвинулся). Не ждём 7 секунд, снимаем ноль заново
+  M.flat=t-(M.flatT||0)<.1?M.flat+t-M.flatT:0;M.flatT=t;
+  if(st.phase!=='rest'&&M.flat>(st.phase==='up'?1.2:2.2)&&(st.phase==='up'||Math.abs(m-M.bias)>.05)){M.bias=m;M.v=0;kfInit(.03);if(st.phase!=='top'){abortRep();M.bot=false;M.pos=0}return}
   if(st.phase!=='rest'){M.steady=st.phase==='up'?Math.abs(M.v)<.05:true;return}
   const d=m-M.bias;if(Math.abs(d)>.05){M.odd=M.odd||t;if(t-M.odd<2.5)return}else M.odd=0; // большая разница = хвост движения, верим после 2,5 с тишины
   M.steady=true;if(M.odd){M.bias+=d*.05;M.v=0}else kfSee(1,0,.04);
@@ -322,6 +325,26 @@ const pathOf=c=>Math.max(.04,c.amp>=.55*st.maxAmp?Math.max(c.amp,.9*st.maxAmp):c
 const tUp=()=>st.reps?cl(.35*st.ref,.06,T_UP):.1;
 const prog=()=>st.cur?(M.pos-st.cur.p0)/st.ref:0;
 function abortRep(){if(st.cur)stopSnd(st.cur.grind);st.phase='rest';st.cur=null;kfSee(1,0,.05);M.bot=true;Fight.go('ret');setPhase('ТЯНИ','ph-rest')}
+/* ---- спасение от сбитого нуля (26.12): вес не может уехать дальше своего обычного пути. Уехал — значит, телефон сдвинулся и ноль неверный.
+   Берём последние секунды движения и ищем такой ноль, при котором вес всё это время ходил по самому короткому пути туда-обратно ---- */
+const sgn=()=>S.place==='arm'?-1:1;
+function lostZero(){if(!st.reps)return false;
+  const r=st.reps?st.maxAmp||st.ref:.75,c=st.cur;
+  if(st.phase==='rest')return !M.odd&&(M.pos<-.7*r||M.pos>1.2*r);
+  if(st.phase==='down')return c.posTop-M.pos>1.7*r;
+  return M.pos-c.p0>1.7*r;
+}
+function rescue(t){
+  const W=M.win,n=W.length;if(n<2||t-W[0][0]<4.5||t-(M.resT||0)<1.5)return;M.resT=t;
+  const P=[],T=[];let v=0,p=0;for(let i=1;i<n;i++){const d=W[i][0]-W[i-1][0];v+=W[i][1]*d;p+=v*d;if(i%4===0||i===n-1){P.push(p);T.push(W[i][0]-W[0][0])}}
+  const span2=(b,u)=>{let a=1e9,z=-1e9;for(let i=0;i<P.length;i++){const x=P[i]-u*T[i]-b*T[i]*T[i]/2;if(x<a)a=x;if(x>z)z=x}return[z-a,a]};
+  const min=(f,a,z,k)=>{for(let i=0;i<k;i++){const x=a+(z-a)/3,y=z-(z-a)/3;if(f(x)<f(y))z=y;else a=x}return(a+z)/2}; // размах — выпуклая функция, троичный поиск точен
+  const b0=sgn()*M.bias,fu=b=>min(u=>span2(b,u)[0],-6,6,26),b=min(b=>span2(b,fu(b))[0],b0-.7,b0+.7,20),u=fu(b),[w,lo]=span2(b,u),E=T[T.length-1];
+  if(w>1.3)return; // похоже не на повторы, а на то, что телефон перекладывают
+  if(st.cur)stopSnd(st.cur.grind);
+  M.bias=sgn()*b;M.v=v-u-b*E;M.pos=p-u*E-b*E*E/2-lo;kfInit(.03);M.still=[];M.odd=0;M.quiet=0;M.hold=true;
+  st.phase='rest';st.cur=null;Fight.go('ret');setPhase('ТЯНИ','ph-rest');(st.res=st.res||[]).push([r2(t-st.t0),r2(b-b0)]);
+}
 function calibrate(prep){
   clearInterval(cdIv);M.mode='count';M.cal=[];M.calT0=0;M.still=[];
   let n=prep;
@@ -337,6 +360,7 @@ function calibrate(prep){
 }
 function feed(av,dt,t){
   if(!st||st.over)return;
+  (M.win=M.win||[]).push([t,av+sgn()*M.bias]);while(t-M.win[0][0]>8)M.win.shift();
   M.avf+=(av-M.avf)*.35;const A=M.avf;
   M.quiet=Math.abs(A)<M.q?M.quiet+dt:0;M.q2t=Math.abs(A)<M.q2?M.q2t+dt:0;
   kfStep(dt);M.v+=A*dt;
@@ -346,13 +370,15 @@ function feed(av,dt,t){
   if(M.bot&&st.phase==='rest'&&(M.v>=0||M.quiet>.3))bottom();
   if(st.raw.length<12000)st.raw.push([r2(t-st.t0),r2(A),Math.round(M.v*1000)/1000]);
   spark.push(M.v);if(spark.length>360)spark.shift();
+  if(M.hold&&M.v<.03)M.hold=false;
+  if(lostZero())rescue(t);
   machine(t);
 }
 function machine(t){
   const v=M.v,c=st.cur;
   switch(st.phase){
     case 'rest':
-      if(v>tUp()&&!M.steady){st.phase='up';const first=!st.reps;st.cur=st.rep={tUp:t,peak:v,p0:M.pos,pMax:M.pos,hits:0,first,cand:!first&&supReady()};Fight.go(first?'warm':'up');setPhase(first?'ЗАМАХ':'УДАР!','ph-up')}
+      if(v>tUp()&&!M.steady&&!M.hold){st.phase='up';const first=!st.reps;st.cur=st.rep={tUp:t,peak:v,p0:M.pos,pMax:M.pos,hits:0,first,cand:!first&&supReady()};Fight.go(first?'warm':'up');setPhase(first?'ЗАМАХ':'УДАР!','ph-up')}
       else if(st.reps>0&&t-st.lastRep>25)endSet('left');
       break;
     case 'up':{
@@ -487,7 +513,7 @@ function endSet(why){
   $('#endTitle').textContent=T;$('#endText').textContent=X+(st.fatigued||why==='fled'||why==='killed'?'':L(' Скорость подъёма так и не упала заметно — возможно, вес лёгкий или датчик видел движение неточно.',' Lifting speed never dropped noticeably — the weight may be light or the sensor saw the motion inaccurately.'));
   const rows=st.log.map((c,i)=>`<tr><td>${i+1}</td><td>${(c.con||0).toFixed(1)}</td><td>${(c.hold||0).toFixed(1)}</td><td>${c.ecc!=null?c.ecc.toFixed(1):'–'}</td><td>${Math.round((c.amp||0)*100)}</td><td>${(c.peak||0).toFixed(2)}</td><td>${Math.round((c.loss||0)*100)}%</td><td>${c.dmg||0}</td></tr>`).join('');
   $('#tbl').innerHTML=(LANG==='ru'?'<tr><th>#</th><th>подъём, с</th><th>пауза, с</th><th>негатив, с</th><th>ампл., см</th><th>пик, м/с</th><th>падение</th><th>урон</th></tr>':'<tr><th>#</th><th>pull, s</th><th>pause, s</th><th>lowering, s</th><th>range, cm</th><th>peak, m/s</th><th>loss</th><th>damage</th></tr>')+rows;
-  const tt=x=>x==null?null:r2(x-st.t0),log={v:2,when:new Date().toString(),ua:navigator.userAgent,fps:Fight.fps,sim:M.sim,foe:V?'thief':'guard',ex:S.ex,rel:S.rel,place:S.place,target:S.target,result:why,cal:st.cal||[],reps:st.log.map(c=>({con:r2(c.con||0),hold:r2(c.hold||0),ecc:c.ecc!=null?r2(c.ecc):null,amp:r2(c.amp||0),peak:r2(c.peak||0),loss:r2(c.loss||0),dmg:c.dmg||0,hits:c.hits,hurt:!!c.hurt,pRel:r2(c.pRel||0),t:[c.tUp,c.tRel,c.tHit,c.tTop,c.tDown,c.tEnd].map(tt)})),raw:st.raw};
+  const tt=x=>x==null?null:r2(x-st.t0),log={v:2,when:new Date().toString(),ua:navigator.userAgent,fps:Fight.fps,sim:M.sim,foe:V?'thief':'guard',ex:S.ex,rel:S.rel,place:S.place,target:S.target,result:why,cal:st.cal||[],res:st.res||[],reps:st.log.map(c=>({con:r2(c.con||0),hold:r2(c.hold||0),ecc:c.ecc!=null?r2(c.ecc):null,amp:r2(c.amp||0),peak:r2(c.peak||0),loss:r2(c.loss||0),dmg:c.dmg||0,hits:c.hits,hurt:!!c.hurt,pRel:r2(c.pRel||0),t:[c.tUp,c.tRel,c.tHit,c.tTop,c.tDown,c.tEnd].map(tt)})),raw:st.raw};
   $('#logBox').value=JSON.stringify(log);
   // сначала видно, чем кончилось (улетел или ударил), потом итоги
   const me=st;if(why==='fled'||why==='left')Fight.away();else if(why==='killed')Fight.punish();
