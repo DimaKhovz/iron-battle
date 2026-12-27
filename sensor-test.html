@@ -66,12 +66,13 @@ input,select{font:inherit;background:#0e1118;color:var(--ink);border:1px solid #
   <div class="row"><button id="play" disabled>Открыть бой</button></div>
 </section>
 </main>
-<div id="game" hidden><div id="bar"><span id="barTxt"></span><button id="close" class="ghost">Закрыть бой</button></div></div>
+<div id="game" hidden><div id="bar"><span id="barTxt"></span><button id="saveGame" class="ghost">Сохранить запись</button><button id="close" class="ghost">Закрыть бой</button></div></div>
 
 <script src="sensor.js"></script>
 <script>
 const $=s=>document.querySelector(s),{Sensor,Reps}=IronSensor;
-let live=false,sim=null,rec=null,saved=null,drops=0,wake=null,frame=null,queue=[];
+let live=false,sim=null,rec=null,saved=null,drops=0,wake=null,frame=null,queue=[],fight=null;
+const COLS=['ax','ay','az','wx','wy','wz'],row=(m,t0)=>[+(m.t-t0).toFixed(3),...COLS.map(k=>+m.raw[k].toFixed(2))];
 const pts=[],reps=new Reps(r=>{
   $('#count').textContent=r.n;navigator.vibrate&&navigator.vibrate(60);
   const f=(x,d=1)=>x.toFixed(d).replace('.',','),tr=document.createElement('tr');
@@ -88,8 +89,8 @@ function state(k){const [t,c]=STATE[k];$('#state').textContent=t;$('#state').cla
 const sensor=new Sensor({state,drop:()=>{$('#drops').textContent=++drops},
   battery:b=>{$('#bat').textContent=b.percent==null?b.volt.toFixed(2)+' В':b.percent+'%'},
   motion:m=>{reps.step(m);pts.push(reps.v);if(pts.length>300)pts.shift();
-    if(rec)rec.data.push([+(m.t-rec.t0).toFixed(3),...['ax','ay','az','wx','wy','wz'].map(k=>+m.raw[k].toFixed(2))]);
-    if(frame)queue.push(m)}});
+    if(rec)rec.data.push(row(m,rec.t0));
+    if(frame){queue.push(m);if(fight.data.length<90000)fight.data.push(row(m,fight.t0))}}});
 
 async function connect(all){
   $('#hint').textContent='';
@@ -114,26 +115,35 @@ function startSim(){
 $('#sim').onclick=startSim;
 
 $('#rec').onclick=()=>{
-  if(rec){saved={v:1,sensor:sim?'sim':'WT9011DCL',when:new Date().toString(),ex:$('#ex').value,hz:sensor.rate(),counted:reps.n,log:reps.log,cols:['t','ax','ay','az','wx','wy','wz'],data:rec.data};rec=null;$('#rec').textContent='Записать ещё раз';$('#rec').disabled=!live;$('#save').disabled=false;$('#recTxt').textContent='Записано '+Math.round((saved.data.at(-1)||[0])[0])+' с. Укажи настоящее число повторов и сохрани файл.'}
+  if(rec){saved={v:1,sensor:sim?'sim':'WT9011DCL',when:new Date().toString(),ex:$('#ex').value,hz:sensor.rate(),counted:reps.n,log:reps.log,cols:['t',...COLS],data:rec.data};rec=null;$('#rec').textContent='Записать ещё раз';$('#rec').disabled=!live;$('#save').disabled=false;$('#recTxt').textContent='Записано '+Math.round((saved.data.at(-1)||[0])[0])+' с. Укажи настоящее число повторов и сохрани файл.'}
   else{$('#zero').click();rec={t0:performance.now()/1000,data:[]};$('#rec').textContent='Остановить запись';$('#save').disabled=true}
 };
-$('#save').onclick=async()=>{
+function download(kind,obj){
+  const name=kind+'-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.json',a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(obj)],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);return name}
+$('#save').onclick=()=>{
   saved.real=$('#real').value===''?null:+$('#real').value;saved.ex=$('#ex').value;
-  const name='датчик-'+new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')+'.json',a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([JSON.stringify(saved)],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
-  $('#recTxt').textContent='Файл «'+name+'» сохранён в «Загрузки». Пришли его мне в чат.';
+  $('#recTxt').textContent='Файл «'+download('датчик',saved)+'» сохранён в «Загрузки». Пришли его мне в чат.';
 };
 
 /* бой: сама игра не меняется. Датчик телефона в ней глушим, вместо него подаём отсчёты WitMotion */
 $('#play').onclick=()=>{
-  frame=document.createElement('iframe');frame.allow='autoplay; screen-wake-lock; accelerometer; gyroscope';frame.src='index.html';queue=[];
+  frame=document.createElement('iframe');frame.allow='autoplay; screen-wake-lock; accelerometer; gyroscope';frame.src='index.html';queue=[];fight={t0:performance.now()/1000,data:[]};
   frame.onload=()=>{const w=frame.contentWindow,add=w.addEventListener.bind(w);w.addEventListener=(n,...r)=>{if(n!=='devicemotion')add(n,...r)}};
   $('#game').append(frame);$('#game').hidden=false;$('#barTxt').textContent='Датчик: подключён';document.body.style.overflow='hidden';
 };
+// журнал боя и все движения датчика одним файлом: копировать длинный текст не нужно
+$('#saveGame').onclick=()=>{const w=frame.contentWindow,g=w.__iron,st=g&&g.st;let log=null;try{log=JSON.parse(w.document.querySelector('#logBox').value)}catch(e){}
+  download('бой',{v:1,sensor:sim?'sim':'WT9011DCL',when:new Date().toString(),hz:sensor.rate(),drops,place:w.document.querySelector('#place').value,counted:reps.n,gameReps:st&&st.reps,log,cols:['t',...COLS],data:fight.data});
+  $('#barTxt').textContent='Сохранено в «Загрузки»'};
 $('#close').onclick=()=>{frame.remove();frame=null;queue=[];$('#game').hidden=true;document.body.style.overflow=''};
 // отдаём отсчёты ровно, а не пачками, с запасом 40 мс
 setInterval(()=>{if(!frame)return;const g=frame.contentWindow&&frame.contentWindow.__iron,now=performance.now()/1000;
-  while(queue.length&&queue[0].t+.04<=now){const m=queue.shift();if(g)g.onMotion(m)}},5);
+  while(queue.length&&queue[0].t+.04<=now){const m=queue.shift();if(g)feedGame(frame.contentWindow,g,m)}},5);
+// Bluetooth отдаёт отсчёты пачками, а игра меряет время по часам браузера: у пачки оно «слипается» и путь вниз теряется.
+// Поэтому на время передачи отсчёта игра видит на часах настоящее время самого отсчёта
+function feedGame(w,g,m){const P=w.performance,shift=P.now()-performance.now();P.now=()=>m.t*1000+shift;try{g.onMotion(m)}finally{delete P.now}}
+
 
 setInterval(()=>{if(!live)return;$('#hz').textContent=Math.round(sensor.rate())||'–';
   $('#still').textContent=reps.st==='up'?'Вверх':reps.st==='top'?'Верхняя точка':reps.st==='down'?'Вниз':reps.still?'Стоит. Можно начинать.':'Движется…';
