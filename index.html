@@ -328,9 +328,10 @@ function abortRep(){if(st.cur)stopSnd(st.cur.grind);st.phase='rest';st.cur=null;
 /* ---- спасение от сбитого нуля (26.12): вес не может уехать дальше своего обычного пути. Уехал — значит, телефон сдвинулся и ноль неверный.
    Берём последние секунды движения и ищем такой ноль, при котором вес всё это время ходил по самому короткому пути туда-обратно ---- */
 const sgn=()=>S.place==='arm'?-1:1;
-function lostZero(){if(!st.reps)return false;
+function lostZero(t){if(!st.reps)return false;
   const r=st.reps?st.maxAmp||st.ref:.75,c=st.cur;
-  if(st.phase==='rest')return !M.odd&&(M.pos<-.7*r||M.pos>1.2*r);
+  // сразу после повтора низ ещё не отмечен: медленное опускание накопило погрешность, это не сбой. Раньше спасение срабатывало тут и съедало следующий подъём (бицепс, 27.12)
+  if(st.phase==='rest')return !M.odd&&!(M.bot&&t-M.botT<1.2)&&(M.pos<-.7*r||M.pos>1.2*r);
   if(st.phase==='down')return c.posTop-M.pos>1.7*r;
   return M.pos-c.p0>1.7*r;
 }
@@ -342,7 +343,7 @@ function rescue(t){
   const b0=sgn()*M.bias,fu=b=>min(u=>span2(b,u)[0],-6,6,26),b=min(b=>span2(b,fu(b))[0],b0-.7,b0+.7,20),u=fu(b),[w,lo]=span2(b,u),E=T[T.length-1];
   if(w>1.3)return; // похоже не на повторы, а на то, что телефон перекладывают
   if(st.cur)stopSnd(st.cur.grind);
-  M.bias=sgn()*b;M.v=v-u-b*E;M.pos=p-u*E-b*E*E/2-lo;kfInit(.03);M.still=[];M.odd=0;M.quiet=0;M.hold=true;
+  M.bias=sgn()*b;M.v=v-u-b*E;M.pos=p-u*E-b*E*E/2-lo;kfInit(.03);M.still=[];M.odd=0;M.quiet=0;M.hold=M.pos>.25*(st.maxAmp||st.ref); // вес внизу — новый подъём не запрещаем
   st.phase='rest';st.cur=null;Fight.go('ret');setPhase('ТЯНИ','ph-rest');(st.res=st.res||[]).push([r2(t-st.t0),r2(b-b0)]);
 }
 function calibrate(prep){
@@ -371,7 +372,8 @@ function feed(av,dt,t){
   if(st.raw.length<12000)st.raw.push([r2(t-st.t0),r2(A),Math.round(M.v*1000)/1000]);
   spark.push(M.v);if(spark.length>360)spark.shift();
   if(M.hold&&M.v<.03)M.hold=false;
-  if(lostZero())rescue(t);
+  if(M.bot)M.botT=M.botT||t;else M.botT=0;
+  if(lostZero(t))rescue(t);
   machine(t);
 }
 function machine(t){
