@@ -12,6 +12,11 @@ const put=(im,x,y,q)=>im&&im.complete&&im.naturalWidth&&(q||g).drawImage(im,x+im
 const near=(L,f)=>{let a=0,b=L.length-1;while(b-a>1){const m=a+b>>1;L[m].f<=f?a=m:b=m}return Math.abs(L[a].f-f)<Math.abs(L[b].f-f)?a:b};
 // супер-удар снизу (план 9.17): s=1 — кадры из super.bin, удар на кадре 61, пауза наверху до 84, возврат до 136
 const SH=61;
+// молот идёт в такт с рукой (просьба Димы 27.12): сколько пути прошёл вес, столько же своего пути прошёл молот.
+// Последнюю пятую часть пути молот пролетает сам, за время срыва: рука наверху тормозит, и привязанный до конца молот касался бы врага вяло
+const SWK=.78;let SW=null;
+function swing(q){if(!SW){const u=D.heroBy.u.filter(m=>m.f>=57&&m.f<=113);let s=0;SW=u.map((m,i)=>{if(i)s+=Math.hypot(m.h[0]-u[i-1].h[0],m.h[1]-u[i-1].h[1])+1.5*(m.f-u[i-1].f);return[s,m.f]});SW.forEach(x=>x[0]/=s)}
+  let i=1;while(i<SW.length-1&&SW[i][0]<q)i++;const a=SW[i-1],b=SW[i];return mix(a[1],b[1],cl((q-a[0])/(b[0]-a[0]||1)))}
 const hero={s:0,stop:0,f:262,lv:0,mode:'rest',drop:0,kick:0,ang:0,av:0,prev:null,fade:0,t:0,
   reset(){Object.assign(this,{s:0,stop:0,pend:null,f:262,mode:'rest',drop:0,kick:0,ang:0,av:0,hurtT:0,low:0})},
   idx(f){return near(D.heroBy.u,f)},
@@ -21,7 +26,7 @@ const hero={s:0,stop:0,f:262,lv:0,mode:'rest',drop:0,kick:0,ang:0,av:0,prev:null
     if(this.s){if(m==='rel'){this.weak=!!weak;this.rate=Math.max(30,(SH-this.f)/.34);this.mode='rel';return}
       if(m==='ret'||m==='rest'){if(this.mode==='up'){this.cross();this.s=0;this.f=262;this.mode='rest'}else this.pend=m;return}
       this.cross();this.s=0}
-    if(m==='up'||m==='warm'){this.cross();this.f=57}if(this.mode==='warm'&&(m==='rest'||m==='ret')){this.cross();this.f=262;this.mode='rest';return}if(m==='rel')this.weak=!!weak,this.rate=Math.max(weak?16:30,(112-Math.min(this.f,111))/(weak?.36:.2));if(m==='ret'&&this.f<112&&this.mode!=='rel'){this.back=true}else if(m==='ret'){this.back=false;if(this.mode==='rel')this.pend=true}if(m==='rest'&&this.f<112&&!this.back&&this.mode!=='rel'){this.cross();this.f=262}if(this.mode==='rel'&&(m==='ret'||m==='rest')){this.pend=m;return}this.mode=m},
+    if(m==='up'||m==='warm'){this.cross();this.f=57}if(this.mode==='warm'&&(m==='rest'||m==='ret')){this.cross();this.f=262;this.mode='rest';return}if(m==='rel')this.weak=!!weak,this.rate=Math.max(weak?10:12,(112.8-Math.min(this.f,111.8))/(weak?.36:.2));if(m==='ret'&&this.f<112&&this.mode!=='rel'){this.back=true}else if(m==='ret'){this.back=false;if(this.mode==='rel')this.pend=true}if(m==='rest'&&this.f<112&&!this.back&&this.mode!=='rel'){this.cross();this.f=262}if(this.mode==='rel'&&(m==='ret'||m==='rest')){this.pend=m;return}this.mode=m},
   cross(){this.prev=this.last;this.fade=1},
   step(dt,t){const f0=this.f;this.move(dt,t);this.wet(f0,this.f)},
   moveS(dt){this.trem=0;
@@ -33,7 +38,7 @@ const hero={s:0,stop:0,f:262,lv:0,mode:'rest',drop:0,kick:0,ang:0,av:0,prev:null
   move(dt,t){
     if(this.s)this.moveS(dt);else{
     if(this.mode==='warm'){const c=st&&st.cur;if(c&&st.phase!=='rest'){const top=57+42*(h=>h/(h+.05))(Math.max(0,c.pMax-c.p0)),q=st.phase==='down'?cl((c.posTop-M.pos)/Math.max(.04,c.amp)):0,h=Math.max(0,M.pos-c.p0),T=st.phase==='down'?mix(top,57,q):57+42*h/(h+.05);this.f+=(T-this.f)*(1-Math.exp(-dt*22));this.chg=cl((this.f-57)/40);if(Math.random()<dt*34*this.chg){const m=D.heroBy.u[this.idx(this.f)].h;sparks(m[0]+rnd(-12,12),m[1]+rnd(-12,12),2,rnd(-.4,.4))}}}
-    if(this.mode==='up'){const p=prog(),k=X.rel;const T=st.cur&&st.cur.cand?57+6*cl(p/.22):p<.6*k/.85?mix(57,99,cl(p/(.6*k/.85))):mix(99,105,cl((p-.6*k/.85)/(k-.6*k/.85)));this.f+=(T-this.f)*(1-Math.exp(-dt*22));this.trem=(M.v<.12&&p>.15)?1:0}
+    if(this.mode==='up'){const p=prog(),k=X.rel;const T=st.cur&&st.cur.cand?57+6*cl(p/.22):swing(SWK*cl((p+Math.max(0,M.v)/st.ref*.05)/k));this.f+=(T-this.f)*(1-Math.exp(-dt*22));this.trem=(M.v<.12&&p>.15)?1:0}
     else this.trem=0;
     if(this.mode==='rel'){const b=this.f;this.f+=this.rate*dt;const hf=foe===guard?111.5:112.8;if(b<hf&&this.f>=hf)impact(this.weak);if(this.f>=113){this.f=113;this.mode='hold';if(this.pend){this.mode=this.pend===true?'ret':this.pend;this.pend=null}}}
     else if(this.mode==='hold'){this.f=Math.min(121,this.f+dt*20);this.trem=st&&st.phase==='top'?.6:0}
