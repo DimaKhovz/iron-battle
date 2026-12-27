@@ -203,7 +203,16 @@ let lt=0,cw=0,chh=0;function frame(ms){requestAnimationFrame(frame);if(!D||!X||!
   if(hero.hurtT&&t-hero.hurtT<.6){g.setTransform(1,0,0,1,0,0);const k=1-(t-hero.hurtT)/.6,q=g.createRadialGradient(cv.width/2,cv.height*.5,cv.width*.35,cv.width/2,cv.height*.5,cv.height*.6);q.addColorStop(0,'rgba(190,30,10,0)');q.addColorStop(1,`rgba(190,30,10,${.6*k})`);g.fillStyle=q;g.fillRect(0,0,cv.width,cv.height)}
   if(blackT){const k=ss((t-blackT-.04)/.5);g.setTransform(1,0,0,1,0,0);g.fillStyle=`rgba(0,0,0,${k})`;g.fillRect(0,0,cv.width,cv.height)}
   if(!st.over)gauge()}
-function gauge(){const d=cv.width/390,x=cv.width-17*d,h=cv.height*.17,y1=cv.height*.57,p=st.phase==='rest'?0:cl(prog(),0,1.08);g.setTransform(1,0,0,1,0,0);g.fillStyle='#0008';g.fillRect(x,y1-h,6*d,h);g.fillStyle='#ffc549';g.fillRect(x-4*d,y1-h*X.rel-1*d,14*d,2*d);g.fillStyle=st.phase==='down'?(hero.drop>.4?'#ff7a5c':'#7fd6a0'):'#e8edf0';g.fillRect(x-3*d,y1-h*p-3*d,12*d,6*d)}
+// палочка справа. При ровном опускании датчик недосчитывает путь (ускорения почти нет), и палочка застревала на середине, а потом падала.
+// Ошибка от повтора к повтору похожа: запоминаем, где палочка оказалась, когда вес уже внизу, и растягиваем путь вниз на эту величину. На счёт и удары не влияет
+const G={};
+function gaugePos(){
+  const now=performance.now()/1000,f=st.phase,p=prog();if(G.st!==st)Object.assign(G,{st,y:0,end:0,n:0,ph:'rest',p:0,top:0,p0:0,t:now});
+  const dt=Math.min(.1,now-G.t);G.t=now;let y=f==='rest'?0:cl(p,0,1.08);
+  if(f==='down'){if(G.ph!=='down'){G.top=G.y;G.p0=p}y=Math.min(G.y,G.top*(1-cl((G.p0-p)/Math.max(.25,G.p0-G.end))))}
+  else if(G.ph==='down'&&Math.abs(G.p)<.9)G.end=G.n++?(G.end+G.p)/2:G.p*.6;
+  G.y+=(y-G.y)*(1-Math.exp(-dt*(f==='rest'?9:25)));G.ph=f;G.p=p;return G.y}
+function gauge(){const d=cv.width/390,x=cv.width-17*d,h=cv.height*.17,y1=cv.height*.57,p=gaugePos();g.setTransform(1,0,0,1,0,0);g.fillStyle='#0008';g.fillRect(x,y1-h,6*d,h);g.fillStyle='#ffc549';g.fillRect(x-4*d,y1-h*X.rel-1*d,14*d,2*d);g.fillStyle=st.phase==='down'?(hero.drop>.4?'#ff7a5c':'#7fd6a0'):'#e8edf0';g.fillRect(x-3*d,y1-h*p-3*d,12*d,6*d)}
 requestAnimationFrame(frame);
 /* ---------- ЗАГРУЗКА: fight.bin + fight2.bin (одно целое, разрезано пополам) = [длина описания][описание][картинки подряд] ---------- */
 let loading=null;
