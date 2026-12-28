@@ -75,6 +75,7 @@ textarea{width:100%;height:120px;background:#0a0c10;color:var(--mute);border:1px
 .vol span{font-size:13px;color:var(--mute);min-width:56px;text-align:right}
 @media (prefers-reduced-motion:reduce){.float{animation:none}}
 @media (max-height:660px){.stats div:first-child b{font-size:42px}canvas#spark{height:24px}#battle{padding-top:58px}}
+.sw{appearance:none;-webkit-appearance:none;flex:none;width:56px;height:32px;margin:6px 0;border-radius:16px;background:#39425a;position:relative;cursor:pointer;transition:background .15s}.sw::after{content:'';position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:#eef1f6;transition:transform .15s}.sw:checked{background:#43d68f}.sw:checked::after{transform:translateX(24px)}.sw:focus-visible{outline:3px solid #6fe3ff;outline-offset:2px}
 </style>
 </head>
 <body>
@@ -108,6 +109,7 @@ textarea{width:100%;height:120px;background:#0a0c10;color:var(--mute);border:1px
       <select id="target"><option>8</option><option>10</option><option selected>12</option><option>15</option></select>
     </label>
     <label><span data-en="Voice">Голос</span> <select id="voice"><option value="1" data-en="on">включён</option><option value="0" data-en="off">выключен</option></select></label>
+    <label><span data-en="Count reps out loud">Считать повторы вслух</span> <input type="checkbox" role="switch" id="count" class="sw"></label>
     <label><span data-en="Strike releases at, % of the lift">Удар срывается на, % пути</span> <select id="rel"><option>75</option><option>80</option><option selected>85</option><option>90</option></select></label>
   </div>
   <p class="card mute" id="pullTip" hidden data-en="Climb: tuck the phone tightly into your belt, screen facing out. Tap &quot;Climb&quot;, hang on the bar with straight arms and stay still until the signal. Each pull-up is two rungs up. Lower yourself slowly: if you drop, he drops too.">Подъём: заткни телефон плотно за пояс, экраном наружу. Нажми «Лезть», повисни на прямых руках и не двигайся до сигнала. Одно подтягивание — две ступеньки вверх. Опускайся медленно: сорвёшься ты — сорвётся и он.</p>
@@ -206,6 +208,7 @@ function initAudio(){
   sfxBus=ac.createGain();duckEQ=ac.createBiquadFilter();duckEQ.type='peaking';duckEQ.frequency.value=2500;duckEQ.Q.value=.8;duckEQ.gain.value=0;
   sfxBus.connect(duckEQ).connect(master);voxBus=ac.createGain();voxBus.gain.value=1.2;voxBus.connect(master);
   for(const L of ['en','ru'])for(const n of VOX){const k='vox_'+L+'_'+n;BUF[k]=[];for(let i=1;i<=(VOXN[n]||1);i++)fetch('audio/vox/spark_'+(L==='ru'?'ru_':'')+n+'_0'+i+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>ac.decodeAudioData(b)).then(d=>{d.vi=i-1;BUF[k].push(d)}).catch(()=>{})}
+  if(COUNT)loadCount();
   loadSnd(SND);if(S.ex==='pull')loadSnd(SNDC);if(S.ex==='dead')loadSnd(SNDK);
 }
 function loadSnd(list){
@@ -225,12 +228,19 @@ function stopSnd(s){try{s&&s.stop()}catch(e){}}
 function duck(on,delay=0){if(!sfxBus)return;const t=ac.currentTime+delay;sfxBus.gain.setTargetAtTime(on?.5:1,t,on?.03:.2);duckEQ.gain.setTargetAtTime(on?-6:0,t,on?.03:.2)}
 // фраза Спарка: prio 1 — фоновая (Done, щит), 2 — важная, 3 — ключевая. Возвращает true, если голос «занят» этой ситуацией.
 function vox(n,prio,delay=0){
+  if(COUNT&&(n==='shield'||n==='exhausted'))return false; // при счёте вслух длинные фразы оборвёт следующая цифра: оставляем их только текстом
   const k=has('vox_'+LANG+'_'+n)?'vox_'+LANG+'_'+n:'vox_en_'+n;if(!ac||!S.voice||MUTED||VOL==0||!has(k))return false;
-  if(voxNow){if(prio<=voxPrio&&prio<3)return true;stopSnd(voxNow)} // занято равной или важнее — пропускаем
+  if(voxNow){if(voxNum)return true;if(prio<=voxPrio&&prio<3)return true;stopSnd(voxNow)} // занято равной или важнее — пропускаем
   try{speechSynthesis.cancel()}catch(e){}
   const s=snd(k,{bus:voxBus,delay});voxI=s.buffer.vi||0;voxNow=s;voxPrio=prio;duck(true,delay);
   s.addEventListener('ended',()=>{if(voxNow===s){voxNow=null;voxPrio=0;duck(false)}});return true;
 }
+function loadCount(){for(const L of ['en','ru'])for(let i=1;i<=20;i++){const k='vox_'+L+'_n'+i;if(BUF[k])continue;BUF[k]=[];fetch('audio/vox/spark_'+(L==='ru'?'ru_':'')+'n'+String(i).padStart(2,'0')+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>ac.decodeAudioData(b)).then(d=>{BUF[k]=[d]}).catch(()=>{delete BUF[k]})}}
+// счёт повторов записанным голосом Спарка: включается на первом экране, выбор запоминается (Дима, 28.12). Цифра важнее других фраз, и её не перебивают
+let voxNum=false,COUNT=ls('ironCount','1')==='1';
+function countRep(n,delay){const k='vox_'+LANG+'_n'+n;if(!COUNT||!ac||!S.voice||MUTED||VOL==0||!has(k))return false;
+  if(voxNow)stopSnd(voxNow);const s=snd(k,{bus:voxBus,delay});voxNow=s;voxPrio=3;voxNum=true;duck(true,delay);
+  s.addEventListener('ended',()=>{if(voxNow===s){voxNow=null;voxPrio=0;voxNum=false;duck(false)}});return true}
 // text — строка или список по вариантам _01, _02…: на экране тот же вариант, что звучит
 function line(n,prio,text,delay=0,force){const a=[].concat(text);voxI=0;if(vox(n,prio,delay))$('#callout').textContent=a[voxI]||a[0];else say(a[0],force)}
 function heart(){const low=st&&!st.over&&st.php>0&&st.php<=40;if(low&&!hb)hb=snd('heartbeat',{loop:true,gain:.8});if(!low&&hb){stopSnd(hb);hb=null}}
@@ -434,7 +444,7 @@ function machine(t){
 // сколько секунд до верхней точки: подъём идёт плавной волной, по пройденной доле и скорости видно, где мы на ней
 function toTop(p,s){const f=Math.acos(1-2*cl(p,.01,.99));return s>.05?(Math.PI-f)*Math.sin(f)/(2*s):9}
 // первый повтор: герой только заносит молот. Повтор засчитан, а игра узнаёт настоящий путь веса
-function firstRep(c,t){st.reps=1;st.lastRep=t;st.maxAmp=c.amp;st.best=c.peak;st.ref=c.amp;c.n=1;c.full=true;c.loss=0;c.dmg=0;render()}
+function firstRep(c,t){st.reps=1;st.lastRep=t;st.maxAmp=c.amp;st.best=c.peak;st.ref=c.amp;c.n=1;c.full=true;c.loss=0;c.dmg=0;countRep(1,0);render()}
 // добивающий удар возможен: те же условия, что у победы в attack(). Не каждый бой: первая победа всегда с ним, потом примерно каждая третья
 const supReady=()=>st.sup&&Fight.sup&&(st.reps>=19||(st.stage===2&&st.reps>=3&&(st.lastLoss||0)>=.12));
 function release(c,t,p){stopSnd(c.grind);c.grind=null;c.tRel=t;c.pRel=p;Fight.go('rel')}
@@ -454,7 +464,7 @@ function attack(c,weak){
   if(!c||c.first||c.attacked||c.skip||!st||st.over)return null;
   const t=performance.now()/1000;c.attacked=true;c.tHit=t;
   if(c.amp==null){c.amp=c.pMax-c.p0;c.con=t-c.tUp}
-  c.n=++st.reps;st.lastRep=t;st.maxAmp=Math.max(st.maxAmp,c.amp);
+  c.n=++st.reps;const told=countRep(c.n,.15);st.lastRep=t;st.maxAmp=Math.max(st.maxAmp,c.amp);
   c.full=st.reps<=2||c.amp>=.75*st.maxAmp;if(c.full&&c.tTop)learnRef(c);
   if(st.reps<=3)st.best=Math.max(st.best,c.peak);
   c.loss=st.best?Math.max(0,1-c.peak/st.best):0;const prev=st.lastLoss||0;
@@ -475,6 +485,7 @@ function attack(c,weak){
   let msg=crit?L('Критический удар!','Critical hit!'):finisher?L('Он шатается! Добивай!','He\'s wobbling! Take him down!'):st.near>=.7&&!st.fatigued?Fight.thief?L('Он не сдастся, пока ты не выложился. Дожимай!','He won\'t quit until you\'ve given everything. Push!'):L('Он не падает, пока ты не выложился. Дожимай!','He won\'t fall until you\'ve given everything. Push!'):'';
   if(st.reps>=15&&!st.fatigued&&!st.saidLight){st.saidLight=true;line('light',2,L('Скучно… Он нам не ровня.','Boring… He\'s no match for us.'),.3)}
   else if(!c.full)$('#callout').textContent=''; // недоповтор: только звук скользящего удара, без слов
+  else if(!msg&&told)$('#callout').textContent=c.n;
   else if(!msg)line('done',1,L(['Дан!','Точно в цель!'],['Done!','Right on target!']),.25); // молот уже отзвучал — потом голос
   else say(msg);
   return out;
@@ -600,6 +611,7 @@ Car.init({M,st:()=>st,on:()=>Fight===Car,get rel(){return S.rel},impact:w=>attac
 Climb.init({M,st:()=>st,on:()=>Fight===Climb,get rel(){return S.rel},impact:w=>attack(st.rep,w||(st.rep&&st.rep.weak)),hurt:broken,cue:(n,delay=0,gain=1)=>snd(n,{delay,gain}),film(){$('#battle').classList.add('film');rainOff();snd('climb_final',{bus:sfxBus})}});
 Fight.init({M,st:()=>st,get rel(){return S.rel},impact:w=>attack(st.rep,w||(st.rep&&st.rep.weak)),block:shieldHit,hurt:broken,land:()=>sfx.win(),cue:(n,delay=0,gain=1)=>snd(n,{delay,gain})});
 const GO=$('#go'),goTxt=()=>Fight.car?L('Поднять','Lift'):Fight.climb?L('Лезть','Climb'):L('В бой','Fight'),pickScene=()=>{Fight={pull:Climb,dead:Car}[$('#ex').value]||BATTLE;$('#pullTip').hidden=Fight!==Climb;$('#deadTip').hidden=Fight!==Car;$('#howFight').hidden=!!Fight.climb},loadFight=()=>{pickScene();const F=Fight;if(F.ready){GO.disabled=false;GO.textContent=goTxt();return Promise.resolve()}return F.load(p=>{if(F!==Fight)return;GO.disabled=p<1;GO.textContent=p<1?L('Загрузка ','Loading ')+Math.round(p*100)+'%':goTxt()}).catch(e=>{GO.disabled=false;GO.textContent=L('Повторить загрузку','Retry loading');$('#startErr').textContent=L('Картинки боя не загрузились. Проверь интернет и нажми ещё раз.','Battle graphics failed to load. Check the connection and try again.');throw e})};
+$('#count').checked=COUNT;$('#count').addEventListener('change',e=>{COUNT=e.target.checked;try{localStorage.setItem('ironCount',COUNT?'1':'0')}catch(_){}if(COUNT&&ac)loadCount()});
 $('#ex').addEventListener('change',()=>{S.ex=$('#ex').value;loadFight().catch(()=>{});if(ac&&S.ex==='pull')loadSnd(SNDC);if(ac&&S.ex==='dead')loadSnd(SNDK)});
 if(location.hash==='#climb')$('#ex').value='pull';if(location.hash==='#car')$('#ex').value='dead'; // #climb в адресе — сразу подъём
 loadFight().catch(()=>{});
