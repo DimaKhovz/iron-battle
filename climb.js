@@ -47,7 +47,7 @@ const EV=[[53,()=>X.cue('climb_creak',0,1.2)],[64,()=>X.cue('climb_hand',0,1.6)]
   [JERK-1,()=>{const h=S.hard;X.cue('climb_jerk',0,h?1:.6);S.sagV+=h?260:110;shake=Math.max(shake,h?24:10);if(h){S.hard=null;S.hurt=now();if(!st.ended)X.hurt(h)}else if(Math.random()<.4)X.cue('done_hurt',.03,.3)}],[117,()=>X.cue('climb_debris',0,2.5)]];
 function flash(a){S.flash=now();S.amp=a}
 function wrap(){S.prev=S.f;S.f=0;S.n--;S.mode='hang';S.idle=0;S.fade=.12;
-  if(S.n<NMIN){S.n+=8;flash(1);X.cue('climb_thunder',.25,.7)}} // повторов больше, чем стены: пока ослепила молния, крыша отодвигается на два этажа
+  if(S.n<NMIN){S.n=NMIN;flash(1);X.cue('climb_thunder',.25,.7)}} // последний повтор не дожат: пока ослепила молния, он снова на последней ступеньке перед крышей
 function adv(dt,rate,to){const a=S.f;S.f=Math.min(to,a+rate*dt);for(const e of EV)if(a<e[0]&&S.f>=e[0])e[1]()}
 function top(){S.go=false;S.c=st.rep;const r=X.impact(S.weak);S.mode='sw';if(r&&r.kill)film()}
 function film(){if(S.film)return;S.film=now();S.mode='film';flash(1.6);const v=D.v;S.vt=0;try{v.currentTime=0;const p=v.play();p&&p.catch(()=>{S.film=-1})}catch(e){S.film=-1}X.film()}
@@ -98,7 +98,7 @@ function load(onP){return loading||(loading=(async()=>{
   D=d;wall.init();for(const i of[0,1,2,3])D.F[i]!=null&&fr.need(i);onP(1)})().catch(e=>{loading=null;throw e}))}
 const nop=()=>{};
 return{climb:true,thief:false,sup:false,vor:false,load,get ready(){return!!D},get fps(){return Math.round(fps)},init(x){X=x;M=x.M},pick:nop,
-  reset(){if(!D)return;st=X.st();Object.assign(S,{f:0,n:Math.max(1,st.plan-5),mode:'hang',rel:false,go:false,hard:null,hurt:0,fade:0,film:0,vt:0,sag:0,sagV:0,flash:-9});shake=0;try{D.v.pause();D.v.currentTime=0}catch(e){}},
+  reset(){if(!D)return;st=X.st();Object.assign(S,{f:0,n:st.plan-5,mode:'hang',rel:false,go:false,hard:null,hurt:0,fade:0,film:0,vt:0,sag:0,sagV:0,flash:-9});shake=0;try{D.v.pause();D.v.currentTime=0}catch(e){}},
   go(m,weak){st=X.st();if(!D||S.mode==='film')return;if(m==='up'||m==='warm')S.rel=false;else if(m==='rel'){S.rel=true;S.weak=!!weak}},
   down:nop,punish(){if(!st||st.ended)return;if(!D){X.hurt(st.rep);return}S.hard=st.rep},away:nop,_:{S,fr,wall,step,frame}}
 })();

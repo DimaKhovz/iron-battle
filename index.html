@@ -76,6 +76,8 @@ textarea{width:100%;height:120px;background:#0a0c10;color:var(--mute);border:1px
 @media (prefers-reduced-motion:reduce){.float{animation:none}}
 @media (max-height:660px){.stats div:first-child b{font-size:42px}canvas#spark{height:24px}#battle{padding-top:58px}}
 .sw{appearance:none;-webkit-appearance:none;flex:none;width:56px;height:32px;margin:6px 0;border-radius:16px;background:#39425a;position:relative;cursor:pointer;transition:background .15s}.sw::after{content:'';position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:#eef1f6;transition:transform .15s}.sw:checked{background:#43d68f}.sw:checked::after{transform:translateX(24px)}.sw:focus-visible{outline:3px solid #6fe3ff;outline-offset:2px}
+.stp{display:inline-flex;flex:none;align-items:center;gap:6px;margin:6px 0}.stp button{min-width:48px;min-height:44px;padding:0;font-size:24px;line-height:1}.stp b{min-width:46px;text-align:center;font:700 28px Oswald,sans-serif}
+.stats div:first-child b small{font-size:.45em;color:#c3ced6;margin-left:4px}.rowl{display:flex;align-items:center;justify-content:space-between;gap:10px}
 </style>
 </head>
 <body>
@@ -105,9 +107,9 @@ textarea{width:100%;height:120px;background:#0a0c10;color:var(--mute);border:1px
     <label><span data-en="Phone position">Где телефон</span>
       <select id="place"><option value="stack" data-en="on the plates">на блоках</option><option value="arm" data-en="on arm / forearm">на руке / предплечье</option></select>
     </label>
-    <label><span data-en="How many reps you usually do">Сколько повторов ты обычно делаешь</span>
-      <select id="target"><option>8</option><option>10</option><option selected>12</option><option>15</option></select>
-    </label>
+    <div class="rowl"><span data-en="Goal for this set, reps">Цель на подход, повторов</span>
+      <span class="stp"><button type="button" class="ghost" data-goal="-1" aria-label="−1">−</button><b class="goalV" aria-live="polite">12</b><button type="button" class="ghost" data-goal="1" aria-label="+1">+</button></span>
+    </div>
     <label><span data-en="Voice">Голос</span> <select id="voice"><option value="1" data-en="on">включён</option><option value="0" data-en="off">выключен</option></select></label>
     <label><span data-en="Count reps out loud">Считать повторы вслух</span> <input type="checkbox" role="switch" id="count" class="sw"></label>
     <label><span data-en="Strike releases at, % of the lift">Удар срывается на, % пути</span> <select id="rel"><option>75</option><option>80</option><option selected>85</option><option>90</option></select></label>
@@ -117,7 +119,7 @@ textarea{width:100%;height:120px;background:#0a0c10;color:var(--mute);border:1px
   <p id="startErr" class="err"></p>
   <div class="row"><button id="go" data-en="Fight">В бой</button></div>
   <div class="row" style="margin-top:10px"><button class="ghost" id="demo" data-en="Watch a full set without the sensor">Показать подход без датчика</button></div>
-  <p class="mute" style="font-size:14px" data-en="The enemy won't fall until you've given everything: the game waits for your lifting speed to drop (a sign you're close to failure).">Враг не падает, пока ты не выложился: игра ждёт, когда скорость подъёма упадёт (признак близости к отказу).</p>
+  <p class="mute" style="font-size:14px" data-en="You win exactly on your goal rep. Set the goal so that the last reps are hard.">Победа наступает ровно на повторе, который ты поставил целью. Ставь цель так, чтобы последние повторы были тяжёлыми.</p>
 </section>
 
 <section id="battle" hidden>
@@ -160,6 +162,11 @@ textarea{width:100%;height:120px;background:#0a0c10;color:var(--mute);border:1px
   <h2 id="endTitle"></h2>
   <p id="endText"></p>
   <div class="card"><div class="sm"><span data-en="rest until next set">отдых до следующего подхода</span></div><div class="timer" id="timer">2:00</div></div>
+  <div class="card">
+    <div class="rowl"><span data-en="Reps counted (fix if wrong)">Засчитано повторов (поправь, если не так)</span><span class="stp"><button type="button" class="ghost" data-fix="-1" aria-label="−1">−</button><b id="doneV" aria-live="polite">0</b><button type="button" class="ghost" data-fix="1" aria-label="+1">+</button></span></div>
+    <div class="rowl"><span data-en="Goal for the next set">Цель следующего подхода</span><span class="stp"><button type="button" class="ghost" data-goal="-1" aria-label="−1">−</button><b class="goalV">12</b><button type="button" class="ghost" data-goal="1" aria-label="+1">+</button></span></div>
+    <div class="sm mute" id="lastV"></div>
+  </div>
   <div class="card scroll"><table id="tbl"></table></div>
   <div class="row"><button id="again" data-en="Next battle">Следующий бой</button><button class="ghost" id="copy" data-en="Copy log">Скопировать лог</button></div>
   <p class="mute" style="font-size:14px" data-en="The log is the raw data of the set. Send it to the chat and we'll tune the accuracy with it.">Лог — сырые данные подхода. Пришли его в чат, по нему настроим точность.</p>
@@ -168,8 +175,8 @@ textarea{width:100%;height:120px;background:#0a0c10;color:var(--mute);border:1px
 
 </div>
 <script src="fight.js?v=3c12b548"></script>
-<script src="car.js?v=a577ed51"></script>
-<script src="climb.js?v=970ef0a7"></script>
+<script src="car.js?v=f711e8e8"></script>
+<script src="climb.js?v=ee41bd13"></script>
 <script>
 {
 const BATTLE=window.Fight;let Fight=BATTLE; // Fight — текущая сцена: бой или подъём (Climb, те же вызовы)
@@ -279,7 +286,7 @@ function render(){
   if(Fight.climb){const k=st.won?1:st.near*.95;$('#hpBar').style.width=100*k+'%';$('#hpTxt').textContent=Fight.car?st.won?L('свободен!','free!'):k<.05?L('зажат','stuck'):k<.5?L('машина сдвинулась','the car has moved'):k<.8?L('уже свободнее','more room now'):L('ещё чуть-чуть','almost'):st.won?L('крыша!','the roof!'):k<.05?L('начало пути','just started'):k<.5?L('высоко ещё','long way up'):k<.8?L('уже ближе','getting closer'):L('почти у края','almost there')}else{$('#hpBar').style.width=(100*st.hp/st.hpMax)+'%';$('#hpTxt').textContent=st.hp<=0?L('разбит','destroyed'):[L('цел','intact'),L('побит','damaged'),L('выдохся','worn out')][st.stage]}
   $('#staBar').style.width=st.sta+'%';$('#staTxt').textContent=st.sta<=0?L('выдохся!','exhausted!'):Math.round(st.sta)+'%';
   $('#meBar').style.width=Math.max(0,st.php)+'%';$('#meTxt').textContent=Math.max(0,st.php);
-  $('#sReps').textContent=st.reps;$('#sCombo').textContent=st.combo;
+  $('#sReps').innerHTML=st.reps+'<small>/'+st.plan+'</small>';$('#sCombo').textContent=st.combo;
 }
 function floatTxt(t,cls){const d=document.createElement('div');d.className='float '+(cls||'');d.textContent=t;$('#arena').appendChild(d);setTimeout(()=>d.remove(),1000)}
 function anim(el,cls){el.classList.remove(cls);void el.getBoundingClientRect();el.classList.add(cls)}
@@ -404,7 +411,7 @@ function machine(t){
   const v=M.v,c=st.cur;
   switch(st.phase){
     case 'rest':
-      if(v>tUp()&&!M.steady&&!M.hold){st.phase='up';const first=!st.reps;st.cur=st.rep={tUp:t,peak:v,p0:M.pos,pMax:M.pos,hits:0,first,cand:!first&&supReady()};Fight.go(first?'warm':'up');setPhase(first?'ЗАМАХ':'УДАР!','ph-up')}
+      if(v>tUp()&&!M.steady&&!M.hold){st.phase='up';const first=!st.reps;st.cur=st.rep={tUp:t,peak:v,p0:M.pos,pMax:M.pos,hits:0,first,cand:!first&&supReady(),fin:st.reps+1>=st.plan};Fight.go(first?'warm':'up');setPhase(first?'ЗАМАХ':'УДАР!','ph-up')}
       else if(st.reps>0&&t-st.lastRep>25)endSet('left');
       break;
     case 'up':{
@@ -412,9 +419,9 @@ function machine(t){
       if(!Fight.climb&&st.fatigued&&!c.grind&&!c.tRel&&t-c.tUp>.8)c.grind=snd('hammer_grind',{loop:true,gain:.9}); // медленный дожим у отказа
       // «гибрид» (план 9.10): замах за весом, на S.rel пути молот срывается сам; встал раньше — срыв по замедлению
       // быстрый подъём: срываем раньше, чтобы молот попал ровно тогда, когда вес пришёл наверх
-      // супер-удар снизу: к четверти пути по скорости уже видно, что этот подъём добьёт врага. Какую долю пика вес набирает к этой точке, игра узнаёт по прошлым повторам подхода
-      if(!c.v22&&p>=.22){c.v22=v;if(c.cand&&!c.tRel){c.cand=false;const pk=Math.max(c.peak,v/(st.r22||.83));if(st.reps>=19||1-pk/st.best>=.24){c.sup=true;Fight.go('sup')}}}
-      if(!c.first&&!c.tRel&&(p>=(c.sup?Math.max(S.rel,.88):S.rel)||(p>.55&&v<.45*c.peak)||(p>.5&&toTop(p,v/st.ref)<(c.sup?.36:LEAD))))release(c,t,p);
+      // супер-удар снизу: только на повторе, который стоит целью подхода (план 9.25)
+      if(!c.v22&&p>=.22){c.v22=v;if(c.cand&&!c.tRel){c.cand=false;c.sup=true;Fight.go('sup')}}
+      if(!c.first&&!c.tRel&&(p>=(c.sup?Math.max(S.rel,.88):S.rel)||(!c.fin&&p>.55&&v<.45*c.peak)||(p>.5&&toTop(p,v/st.ref)<(c.sup?.36:LEAD))))release(c,t,p);
       if(v<T_DN){c.tTop=t;st.phase='top';topReached(c,t)}
       else if((!c.attacked&&!c.tRel&&M.quiet>.6&&v<Math.max(.03,.5*tUp()))||t-c.tUp>7)abortRep();
       break}
@@ -445,8 +452,8 @@ function machine(t){
 function toTop(p,s){const f=Math.acos(1-2*cl(p,.01,.99));return s>.05?(Math.PI-f)*Math.sin(f)/(2*s):9}
 // первый повтор: герой только заносит молот. Повтор засчитан, а игра узнаёт настоящий путь веса
 function firstRep(c,t){st.reps=1;st.lastRep=t;st.maxAmp=c.amp;st.best=c.peak;st.ref=c.amp;c.n=1;c.full=true;c.loss=0;c.dmg=0;countRep(1,0);render()}
-// добивающий удар возможен: те же условия, что у победы в attack(). Не каждый бой: первая победа всегда с ним, потом примерно каждая третья
-const supReady=()=>st.sup&&Fight.sup&&(st.reps>=19||(st.stage===2&&st.reps>=3&&(st.lastLoss||0)>=.12));
+// добивающий удар: повтор, который стоит целью подхода. Не каждый бой: первая победа всегда с ним, потом примерно каждая третья
+const supReady=()=>st.sup&&Fight.sup&&st.reps+1>=st.plan;
 function release(c,t,p){stopSnd(c.grind);c.grind=null;c.tRel=t;c.pRel=p;Fight.go('rel')}
 function topReached(c,t){
   stopSnd(c.grind);c.grind=null;c.amp=c.pMax-c.p0;c.con=c.tTop-c.tUp;
@@ -459,22 +466,23 @@ function topReached(c,t){
   setPhase('ДЕРЖИ','ph-down');
 }
 const learnRef=c=>{st.ref=c.n===1?c.amp:st.ref*.5+c.amp*.5};
-// молот коснулся врага. Урон = близость к отказу (план 9.12): главное — падение скорости подъёма, номер повтора один врага не добивает
+// молот коснулся врага. Победа ровно на повторе-цели (план 9.25), полоска врага = доля цели. Падение скорости пишем в лог: по нему решаем следующую цель
 function attack(c,weak){
   if(!c||c.first||c.attacked||c.skip||!st||st.over)return null;
   const t=performance.now()/1000;c.attacked=true;c.tHit=t;
   if(c.amp==null){c.amp=c.pMax-c.p0;c.con=t-c.tUp}
-  c.n=++st.reps;const told=countRep(c.n,.15);st.lastRep=t;st.maxAmp=Math.max(st.maxAmp,c.amp);
-  c.full=st.reps<=2||c.amp>=.75*st.maxAmp;if(c.full&&c.tTop)learnRef(c);
+  // недожатый последний повтор не засчитан: счёт стоит, цель берётся следующим полным подъёмом
+  c.n=st.reps+1;st.lastRep=t;st.maxAmp=Math.max(st.maxAmp,c.amp);c.full=c.n<=2||c.amp>=.75*st.maxAmp;c.miss=!c.full&&c.n>=st.plan;
+  if(!c.miss)st.reps=c.n;const told=!c.miss&&countRep(c.n,.15);if(c.full&&c.tTop)learnRef(c);
   if(st.reps<=3)st.best=Math.max(st.best,c.peak);
-  c.loss=st.best?Math.max(0,1-c.peak/st.best):0;const prev=st.lastLoss||0;
+  c.loss=st.best?Math.max(0,1-c.peak/st.best):0;
   if(c.full)st.lastLoss=c.loss; // «падение скорости» считаем только по полным повторам
   if(st.reps>3&&c.full&&c.loss>=.25){if(!st.fatigued)snd('storm_swell',{gain:.9});st.fatigued=true} // буря = близко к отказу
   let crit=false;if(st.sta<=0){crit=true;st.sta=100}else st.sta=Math.min(100,st.sta+40);
   const old=st.hp,from=st.stage,finisher=!crit&&st.fatigued&&c.loss>=.2;
-  if(c.full)st.near=Math.max(st.near,Math.min(.95,Math.max(st.reps>3?(c.loss+prev)/2/.25*.95:0,st.reps/S.target*.72)+(crit?.04:0)+.01*Math.min(st.combo,5)));
-  const kill=c.full&&((st.stage===2&&st.reps>3&&c.loss>=(c.sup?.2:.25)&&prev>=.12)||st.reps>=20);if(kill)st.near=1;
-  if(st.reps>=3&&st.near>=.25&&st.stage===0)st.stage=1;else if(st.near>=.6&&st.stage===1)st.stage=2; // за один удар — одна стадия
+  st.near=Math.max(st.near,Math.min(.95,st.reps/st.plan));const left=c.miss?0:st.plan-st.reps;
+  const kill=c.full&&st.reps>=st.plan;if(kill)st.near=1;
+  if(st.reps>=(st.plan<8?2:3)&&st.near>=.25&&st.stage===0)st.stage=1;else if(st.near>=.6&&st.stage===1)st.stage=2; // за один удар — одна стадия
   st.hp=st.hpMax*(1-st.near);c.dmg=Math.max(1,Math.round(old-st.hp));
   if(Fight.climb)return climbUp(c,kill,crit); // подъём: без врага, урона и крита
   sfx.hit(crit||(kill&&c.sup)?'crit':!c.full||weak?'glance':finisher||st.stage>from?'heavy':'hit');
@@ -482,9 +490,10 @@ function attack(c,weak){
   floatTxt((crit?L('КРИТ ','CRIT '):'')+'−'+c.dmg,crit?'crit':'');
   const pw=!c.full||weak?.35:cl(st.best?c.peak/st.best:1,.6,1.15)*(crit?1.15:1),out={pw,kill,crit,from,stage:st.stage};
   render();if(kill){st.log.push(c);win(c.sup);return out}
-  let msg=crit?L('Критический удар!','Critical hit!'):finisher?L('Он шатается! Добивай!','He\'s wobbling! Take him down!'):st.near>=.7&&!st.fatigued?Fight.thief?L('Он не сдастся, пока ты не выложился. Дожимай!','He won\'t quit until you\'ve given everything. Push!'):L('Он не падает, пока ты не выложился. Дожимай!','He won\'t fall until you\'ve given everything. Push!'):'';
-  if(st.reps>=15&&!st.fatigued&&!st.saidLight){st.saidLight=true;line('light',2,L('Скучно… Он нам не ровня.','Boring… He\'s no match for us.'),.3)}
-  else if(!c.full)$('#callout').textContent=''; // недоповтор: только звук скользящего удара, без слов
+  let msg=crit?L('Критический удар!','Critical hit!'):finisher?L('Он шатается! Добивай!','He\'s wobbling! Take him down!'):'';
+  if(left<=0)msg=L('Не до конца. Ещё раз!','Not all the way. Once more!');else if(left===1)msg=L('Ещё один! Добивай!','One more! Finish him!');
+  if(st.reps>=15&&left>1&&!st.fatigued&&!st.saidLight){st.saidLight=true;line('light',2,L('Скучно… Он нам не ровня.','Boring… He\'s no match for us.'),.3)}
+  else if(!c.full&&left>0)$('#callout').textContent=''; // недоповтор: только звук скользящего удара, без слов
   else if(!msg&&told)$('#callout').textContent=c.n;
   else if(!msg)line('done',1,L(['Дан!','Точно в цель!'],['Done!','Right on target!']),.25); // молот уже отзвучал — потом голос
   else say(msg);
@@ -493,9 +502,10 @@ function attack(c,weak){
 // одно подтягивание засчитано: Done на две ступеньки выше
 function climbUp(c,kill,crit){
   render();if(kill){st.log.push(c);win();return{pw:1,kill}}
-  if(!c.full)$('#callout').textContent='';
-  else if(Fight.car)say(st.near>=.7&&!st.fatigued?L('Почти освободили. Дожимай!','Almost free. Push!'):st.fatigued?L('Тяжело. Ещё чуть-чуть!','It\'s heavy. A little more!'):L('Сдвинули! Ещё раз.','It moved! Once more.'));
-  else say(st.near>=.7&&!st.fatigued?L('Крыша уже близко. Дожимай!','The roof is close. Push!'):st.fatigued?L('Руки горят. Ещё чуть-чуть!','Arms on fire. A little more!'):L('Ещё две ступеньки!','Two more rungs!'));
+  const left=c.miss?0:st.plan-st.reps;if(left<=0)say(L('Не до конца. Ещё раз!','Not all the way. Once more!'));
+  else if(!c.full)$('#callout').textContent='';
+  else if(Fight.car)say(left===1?L('Почти освободили. Ещё один!','Almost free. One more!'):st.fatigued?L('Тяжело. Ещё чуть-чуть!','It\'s heavy. A little more!'):L('Сдвинули! Ещё раз.','It moved! Once more.'));
+  else say(left===1?L('Крыша рядом. Ещё одно!','The roof is right there. One more!'):st.fatigued?L('Руки горят. Ещё чуть-чуть!','Arms on fire. A little more!'):L('Ещё две ступеньки!','Two more rungs!'));
   return{pw:1,kill};
 }
 // таран охранника пришёл в щит
@@ -550,15 +560,28 @@ function endSet(why){
   else if(why==='fled'||why==='left')line('fled',3,L('Ушёл… хромает. Ещё встретимся.','He\'s gone… limping. We\'ll meet again.'),.8,true);
   else if(why!=='won')say(T+'. '+X,true);
   // двойное дно (п. 7.5): после побега/добивания не объясняем словами, почему
-  $('#again').textContent=Fight.car?L('Поднять ещё раз','Lift again'):CL?L('Лезть ещё раз','Climb again'):L('Следующий бой','Next battle');$('#endTitle').textContent=T;$('#endText').textContent=X+(st.fatigued||why==='fled'||why==='killed'?'':L(' Скорость подъёма так и не упала заметно — возможно, вес лёгкий или датчик видел движение неточно.',' Lifting speed never dropped noticeably — the weight may be light or the sensor saw the motion inaccurately.'));
+  $('#again').textContent=Fight.car?L('Поднять ещё раз','Lift again'):CL?L('Лезть ещё раз','Climb again'):L('Следующий бой','Next battle');$('#endTitle').textContent=T;$('#endText').textContent=X+(why==='won'?'':doneTxt(st.reps));
+  st.fix=0;$('#doneV').textContent=st.reps;const lr=st.log.filter(c=>c.full&&c.n>1).pop();$('#lastV').textContent=lr?L('Последний повтор: ','Last rep: ')+Math.round(100-100*lr.loss)+L('% от лучшей скорости подхода','% of the best speed in the set'):'';
   const rows=st.log.map((c,i)=>`<tr><td>${i+1}</td><td>${(c.con||0).toFixed(1)}</td><td>${(c.hold||0).toFixed(1)}</td><td>${c.ecc!=null?c.ecc.toFixed(1):'–'}</td><td>${Math.round((c.amp||0)*100)}</td><td>${(c.peak||0).toFixed(2)}</td><td>${Math.round((c.loss||0)*100)}%</td><td>${c.dmg||0}</td></tr>`).join('');
   $('#tbl').innerHTML=(LANG==='ru'?'<tr><th>#</th><th>подъём, с</th><th>пауза, с</th><th>негатив, с</th><th>ампл., см</th><th>пик, м/с</th><th>падение</th><th>урон</th></tr>':'<tr><th>#</th><th>pull, s</th><th>pause, s</th><th>lowering, s</th><th>range, cm</th><th>peak, m/s</th><th>loss</th><th>damage</th></tr>')+rows;
-  const tt=x=>x==null?null:r2(x-st.t0),log={v:2,when:new Date().toString(),ua:navigator.userAgent,fps:Fight.fps,sim:M.sim,foe:Fight.car?'car':CL?'climb':V?'thief':'guard',ex:S.ex,rel:S.rel,place:S.place,target:S.target,result:why,cal:st.cal||[],res:st.res||[],reps:st.log.map(c=>({con:r2(c.con||0),hold:r2(c.hold||0),ecc:c.ecc!=null?r2(c.ecc):null,amp:r2(c.amp||0),peak:r2(c.peak||0),loss:r2(c.loss||0),dmg:c.dmg||0,hits:c.hits,hurt:!!c.hurt,pRel:r2(c.pRel||0),t:[c.tUp,c.tRel,c.tHit,c.tTop,c.tDown,c.tEnd].map(tt)})),raw:st.raw};
-  $('#logBox').value=JSON.stringify(log);
+  const tt=x=>x==null?null:r2(x-st.t0),log={v:2,when:new Date().toString(),ua:navigator.userAgent,fps:Fight.fps,sim:M.sim,foe:Fight.car?'car':CL?'climb':V?'thief':'guard',ex:S.ex,rel:S.rel,place:S.place,target:st.plan,done:st.reps,fix:0,result:why,cal:st.cal||[],res:st.res||[],reps:st.log.map(c=>({con:r2(c.con||0),hold:r2(c.hold||0),ecc:c.ecc!=null?r2(c.ecc):null,amp:r2(c.amp||0),peak:r2(c.peak||0),loss:r2(c.loss||0),dmg:c.dmg||0,miss:!!c.miss,hits:c.hits,hurt:!!c.hurt,pRel:r2(c.pRel||0),t:[c.tUp,c.tRel,c.tHit,c.tTop,c.tDown,c.tEnd].map(tt)})),raw:st.raw};
+  $('#logBox').value=JSON.stringify(log);st.end={log,why,T,X:$('#endText').textContent,won:T_.won,no:T_.fled};
   // сначала видно, чем кончилось (улетел или ударил), потом итоги
   const me=st;if(why==='fled'||why==='left')Fight.away();else if(why==='killed')Fight.punish();
   setTimeout(()=>{if(st===me){show('end');restTimer(120)}},V&&(why==='fled'||why==='left')?2600:V&&why==='killed'?1900:['fled','left','lost','killed'].includes(why)?1400:0);
 }
+const doneTxt=n=>L(' Сделано '+n+' из '+st.plan+'.',' '+n+' of '+st.plan+' done.');
+// игра ошиблась в счёте: поправка меняет итог и лог, сам бой уже не переигрываем
+function fixReps(d){
+  const e=st&&st.end;if(!e||st.reps+st.fix+d<0)return;st.fix+=d;const n=st.reps+st.fix,ok=n>=st.plan;$('#doneV').textContent=n;
+  $('#endTitle').textContent=ok===(e.why==='won')?e.T:ok?e.won:e.no;$('#endText').textContent=st.fix?doneTxt(n).trim():e.X;
+  Object.assign(e.log,{done:n,fix:st.fix});$('#logBox').value=JSON.stringify(e.log);$('#copy').textContent=L('Скопировать лог','Copy log');
+}
+// цель подхода: своя для каждого упражнения, запоминается на телефоне
+const goalOf=ex=>cl(Math.round(+ls('ironGoal_'+ex,ex==='pull'?10:12))||12,2,30),showGoal=()=>document.querySelectorAll('.goalV').forEach(e=>e.textContent=S.target);
+function setGoal(n){S.target=cl(n,2,30);try{localStorage.setItem('ironGoal_'+S.ex,S.target)}catch(e){}showGoal()}
+document.querySelectorAll('[data-goal]').forEach(b=>b.addEventListener('click',()=>setGoal(S.target+ +b.dataset.goal)));
+document.querySelectorAll('[data-fix]').forEach(b=>b.addEventListener('click',()=>fixReps(+b.dataset.fix)));
 function restTimer(s){clearInterval(restIv);let left=s;const f=()=>{$('#timer').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');if(left<=0){clearInterval(restIv);if(has('rest_end'))snd('rest_end');else beep(660,.4,'triangle',.4);if(Fight.car)say(L('Отдохнул? Он ещё под машиной.','Rested? He\'s still under the car.'),true);else if(Fight.climb)say(L('Отдохнул? Лезем дальше.','Rested? Keep climbing.'),true);else line('rest_end',3,L('Слышишь шаги? Он вернулся.','Hear those footsteps? He\'s back!'),1,true)}left--};f();restIv=setInterval(f,1000)}
 
 /* ---- график скорости ---- */
@@ -590,7 +613,7 @@ document.querySelectorAll('[data-sim]').forEach(b=>b.addEventListener('click',()
 /* ---- старт ---- */
 async function start(demo){
   $('#startErr').textContent='';S.ex=$('#ex').value;try{await loadFight()}catch(e){return}
-  S.rel=+$('#rel').value/100;S.place=$('#place').value;S.target=+$('#target').value;S.voice=$('#voice').value==='1';
+  S.rel=+$('#rel').value/100;S.place=$('#place').value;S.target=goalOf(S.ex);showGoal();S.voice=$('#voice').value==='1';
   try{initAudio();ac.resume()}catch(e){}
   try{wake=await navigator.wakeLock?.request('screen')}catch(e){}
   try{if(typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission){const r=await DeviceMotionEvent.requestPermission();if(r!=='granted')throw 0}}catch(e){}
@@ -612,8 +635,9 @@ Climb.init({M,st:()=>st,on:()=>Fight===Climb,get rel(){return S.rel},impact:w=>a
 Fight.init({M,st:()=>st,get rel(){return S.rel},impact:w=>attack(st.rep,w||(st.rep&&st.rep.weak)),block:shieldHit,hurt:broken,land:()=>sfx.win(),cue:(n,delay=0,gain=1)=>snd(n,{delay,gain})});
 const GO=$('#go'),goTxt=()=>Fight.car?L('Поднять','Lift'):Fight.climb?L('Лезть','Climb'):L('В бой','Fight'),pickScene=()=>{Fight={pull:Climb,dead:Car}[$('#ex').value]||BATTLE;$('#pullTip').hidden=Fight!==Climb;$('#deadTip').hidden=Fight!==Car;$('#howFight').hidden=!!Fight.climb},loadFight=()=>{pickScene();const F=Fight;if(F.ready){GO.disabled=false;GO.textContent=goTxt();return Promise.resolve()}return F.load(p=>{if(F!==Fight)return;GO.disabled=p<1;GO.textContent=p<1?L('Загрузка ','Loading ')+Math.round(p*100)+'%':goTxt()}).catch(e=>{GO.disabled=false;GO.textContent=L('Повторить загрузку','Retry loading');$('#startErr').textContent=L('Картинки боя не загрузились. Проверь интернет и нажми ещё раз.','Battle graphics failed to load. Check the connection and try again.');throw e})};
 $('#count').checked=COUNT;$('#count').addEventListener('change',e=>{COUNT=e.target.checked;try{localStorage.setItem('ironCount',COUNT?'1':'0')}catch(_){}if(COUNT&&ac)loadCount()});
-$('#ex').addEventListener('change',()=>{S.ex=$('#ex').value;loadFight().catch(()=>{});if(ac&&S.ex==='pull')loadSnd(SNDC);if(ac&&S.ex==='dead')loadSnd(SNDK)});
+$('#ex').addEventListener('change',()=>{S.ex=$('#ex').value;S.target=goalOf(S.ex);showGoal();loadFight().catch(()=>{});if(ac&&S.ex==='pull')loadSnd(SNDC);if(ac&&S.ex==='dead')loadSnd(SNDK)});
 if(location.hash==='#climb')$('#ex').value='pull';if(location.hash==='#car')$('#ex').value='dead'; // #climb в адресе — сразу подъём
+S.ex=$('#ex').value;S.target=goalOf(S.ex);showGoal();
 loadFight().catch(()=>{});
 GO.addEventListener('click',()=>start(false));$('#demo').addEventListener('click',()=>start(true));
 $('#stop').addEventListener('click',()=>{clearInterval(cdIv);M.mode='none';endSet('stop')});

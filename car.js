@@ -6,7 +6,7 @@ const VER='d17eb2f8b',BYTES=10411124;
 const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),mix=(a,b,t)=>a+(b-a)*t,now=()=>performance.now()/1000,rnd=(a,b)=>a+Math.random()*(b-a),lerp3=(a,b,t)=>a.map((x,i)=>mix(x,b[i],t));
 const cv=document.querySelector('#car'),g=cv.getContext('2d',{alpha:false});
 let D=null,X=null,M=null,st=null,sc=1,ox=0,oy=0,lt=0,cw=0,ch=0,fps=60;
-const WL=.025,ROPE=1.46,MID=620,BACK=5; // уровень воды, длина троса, середина кадра по ширине, на сколько положений назад, если повторов больше, чем места
+const WL=.025,ROPE=1.46,MID=620; // уровень воды, длина троса, середина кадра по ширине
 function size(){const r=cv.getBoundingClientRect();if(!r.width)return;const d=Math.min(devicePixelRatio||1,2);cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);sc=Math.max(cv.width/1080,cv.height/1920);ox=cl(cv.width/2-MID*sc,cv.width-1080*sc,0);oy=(cv.height-1920*sc)/2;cw=cv.clientWidth;ch=cv.clientHeight}
 addEventListener('resize',()=>D&&size());
 const S={col:0,h:0,hTop:0,vh:0,mode:'lift',sf:0,rel:false,weak:false,hard:null,hurt:0,film:0,vt:0,flash:-9,amp:0,dip:-9,sp:null,said:false,low:true,pull:0,tight:false};
@@ -66,6 +66,7 @@ function splash(p,n,v){for(let i=0;i<n;i++){const a=rnd(0,6.283),s=rnd(.2,1)*v;d
 function wheels(a,n,v){const w=D.wheels[D.cols[S.col].up[0]];for(const p of w)ring(p[0],p[1],a,true);splash(w[1],n,v)}
 const foot=k=>{const x=(k?.19:-.19)+S.col*.033;ring(x,.05,.10,true);splash([x,-.05,0],3,.55)};
 /* ---------- ДВИЖЕНИЕ ---------- */
+const left=()=>st.plan-st.reps-1; // сколько повторов останется после этого: последний приходится на крайнее положение машины
 const prog=()=>st&&st.cur?(M.pos-st.cur.p0)/st.ref:0;
 const flash=a=>{S.flash=now();S.amp=a};
 function film(){if(S.film)return;S.film=now();S.mode='film';flash(1.6);const v=D.v;S.vt=0;try{v.currentTime=0;const p=v.play();p&&p.catch(()=>{S.film=-1})}catch(e){S.film=-1}X.film()}
@@ -76,7 +77,7 @@ function step(dt){
   if(S.mode==='lift'){
     if(S.rel){S.h=Math.min(1,S.h+dt*Math.max(2.2,(1-S.h)/.12));S.low=false;if(S.h>=1)top()}
     else if((up||(ph==='top'&&st.cur&&!st.cur.tRel))&&!st.over){ // машина идёт вместе с весом
-      if(S.low&&S.col===D.cols.length-1&&S.h<.02){S.col-=BACK;S.sp=null;flash(1);X.cue('climb_thunder',.25,.7)} // повторов больше, чем места для сдвига: молния, и он снова чуть раньше
+      if(S.low&&S.col===D.cols.length-1&&S.h<.02&&left()>0){S.col-=Math.min(S.col,left());S.sp=null;flash(1);X.cue('climb_thunder',.25,.7)} // повторов больше, чем места для сдвига: молния, и он снова чуть раньше
       const T=Math.min(.985,cl(prog()+Math.max(0,M.v)/st.ref*.05)*(first?.92:1));S.h+=cl((T-S.h)*(1-Math.exp(-dt*16)),-2.5*dt,5*dt);if(S.low&&S.h>.03){S.low=false;S.said=false;X.cue('car_creak',0,2.2);wheels(.08,3,.5)}if(!S.said&&S.h>.5){S.said=true;X.cue('climb_strain',0,st.fatigued?2:1.3);if(Math.random()<.5)X.cue('vor_scared',.35,.45)}}
     else if(!S.low){const c=st.rep;
       if(S.hard){S.vh+=16*dt;S.h-=S.vh*dt;if(S.h<=0){S.h=0;land(true)}}
@@ -130,7 +131,7 @@ function load(onP){return loading||(loading=(async()=>{
   D=d;gpu.init();for(const i of[0,1,2,3])fr.need(i);onP(1)})().catch(e=>{loading=null;throw e}))}
 const nop=()=>{};
 return{climb:true,car:true,thief:false,sup:false,vor:false,load,get ready(){return!!D},get fps(){return Math.round(fps)},init(x){X=x;M=x.M},pick:nop,
-  reset(){if(!D)return;st=X.st();Object.assign(S,{col:0,h:0,hTop:0,vh:0,mode:'lift',sf:0,rel:false,hard:null,hurt:0,film:0,vt:0,flash:-9,dip:-9,sp:null,low:true,said:false,tight:false});drops.length=0;try{D.v.pause();D.v.currentTime=0}catch(e){}},
+  reset(){if(!D)return;st=X.st();Object.assign(S,{col:Math.max(0,D.cols.length-st.plan),h:0,hTop:0,vh:0,mode:'lift',sf:0,rel:false,hard:null,hurt:0,film:0,vt:0,flash:-9,dip:-9,sp:null,low:true,said:false,tight:false});drops.length=0;try{D.v.pause();D.v.currentTime=0}catch(e){}},
   go(m,weak){st=X.st();if(!D||S.mode==='film')return;if(m==='up'||m==='warm')S.rel=false;else if(m==='rel'){if(S.mode==='shift'){const c=D.cols[S.col];S.col++;S.mode='lift';S.h=c.cap/D.cols[S.col].cap}S.rel=true;S.weak=!!weak}},
   down:nop,punish(){if(!st||st.ended)return;if(!D||S.low){X.hurt(st.rep);return}S.hard=st.rep;S.vh=2},away:nop,_:{S,fr,gpu,step,frame,where,get D(){return D}}}
 })();
