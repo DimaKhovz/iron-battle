@@ -190,8 +190,8 @@ body:not(.ble) .forBle,body.ble .forPhone{display:none!important}#bleTxt{font-we
 <script src="sensor.js?v=dd4351ed"></script>
 <script src="load.js?v=73c66ed4"></script>
 <script src="fight.js?v=1fc27a6b"></script>
-<script src="car.js?v=7ce2dedf"></script>
-<script src="climb.js?v=ad6a2d2f"></script>
+<script src="car.js?v=8a787530"></script>
+<script src="climb.js?v=592b890a"></script>
 <script>
 {
 const BATTLE=window.Fight;let Fight=BATTLE; // Fight — текущая сцена: бой или подъём (Climb, те же вызовы)
@@ -294,7 +294,7 @@ let turn=location.hash==='#vor'; // #vor в адресе — для провер
 function newBattle(){
   Fight.pick(turn);const who=$('#foeName'),nm=Fight.car?['Воришка под машиной','Thief under the car']:Fight.climb?['Подъём на крышу','Climb to the roof']:Fight.thief?['Воришка','The Thief']:['Охранник 07','Guard 07'];who.dataset.ru=nm[0];who.dataset.en=nm[1];who.textContent=L(...nm);$('#battle').classList.toggle('climb',!!Fight.climb);$('#battle').classList.toggle('car',!!Fight.car);$('#battle').classList.remove('film');
   const hp=S.target*12;simQ.length=0;$('#battle').classList.remove('fly');
-  st={hp,hpMax:hp,plan:S.target,near:0,stage:0,ref:REF[S.ex],loss:0,rep:null,ev:[],sup:!Fight.thief&&(ls('ironSup','0')!=='1'||Math.random()<1/3),sta:100,php:100,reps:0,combo:0,best:0,maxAmp:0,fatigued:false,phase:'rest',cur:null,log:[],raw:[],t0:performance.now()/1000,lastRep:performance.now()/1000,over:false};
+  st={hp,hpMax:hp,plan:S.target,near:0,stage:0,ref:REF[S.ex],loss:0,rep:null,amps:[],ev:[],sup:!Fight.thief&&(ls('ironSup','0')!=='1'||Math.random()<1/3),sta:100,php:100,reps:0,combo:0,best:0,maxAmp:0,fatigued:false,phase:'rest',cur:null,log:[],raw:[],t0:performance.now()/1000,lastRep:performance.now()/1000,over:false};
   Object.assign(M,{win:[],hold:false,resT:0,v:0,pos:0,quiet:0,avf:0,odd:0,q:QUIET,q2:.07,q2t:0});kfInit(.02);spark.length=0;heart();render();Fight.reset();
 }
 function render(){
@@ -369,7 +369,15 @@ const pathOf=c=>Math.max(.04,c.amp>=.55*st.maxAmp?Math.max(c.amp,.9*st.maxAmp):c
 // начало подъёма: чем короче путь веса, тем меньше его скорость, иначе медленный подъём у отказа не заметим
 const tUp=()=>st.reps?cl(.35*st.ref,.06,T_UP):.1;
 const prog=()=>st.cur?(M.pos-st.cur.p0)/st.ref:0;
-function abortRep(){if(st.cur)stopSnd(st.cur.grind);st.phase='rest';st.cur=null;kfSee(1,0,.05);M.bot=true;Fight.go('ret');setPhase('ТЯНИ','ph-rest')}
+function abortRep(){const c=st.cur,seen=!c||c.sure;if(c)stopSnd(c.grind);st.phase='rest';st.cur=null;kfSee(1,0,.05);M.bot=true;if(seen){Fight.go('ret');setPhase('ТЯНИ','ph-rest')}}
+/* ---- герой двигается только вместе с датчиком (Дима, 29.12). Сбитый ноль похож на начало подъёма, но ускорение при нём ровное, а у настоящего подъёма толчок и спад.
+   Пока спада нет, подъём считаем про себя (c.sure=false), сцена его не видит. Сильный толчок виден сразу ---- */
+function checkSure(c,A){if(c.sure)return;c.aS+=(A-c.aS)*.15;c.aPk=Math.max(c.aPk,c.aS);if(A>.8||c.aPk-c.aS>Math.max(.25*c.aPk,.08)||c.peak-M.v>Math.max(.03,.15*c.peak))sure(c)}
+function sure(c){if(c.sure)return;c.sure=true;Fight.go(c.first?'warm':'up');setPhase(c.first?'ЗАМАХ':'УДАР!','ph-up')}
+const seen=new WeakMap(),view=()=>{if(!st)return st;let v=seen.get(st);if(!v)seen.set(st,v=new Proxy(st,{get:(o,k)=>{const x=o[k];return (k==='phase'||k==='cur')&&o.cur&&o.cur.sure===false?k==='phase'?'rest':null:x}}));return v}; // то, что видит сцена
+// остановился ниже 55% обычного пути: герой замирает, повтор не засчитан. Обычный путь — второй по величине из последних восьми:
+// один неверно измеренный повтор (сбитый ноль в начале) не должен превращать все следующие в «половинки»
+const PART=.55,halfOf=a=>{const L=st.amps.slice(-8).sort((x,y)=>y-x);return a<PART*(L.length>1?L[1]:Math.min(L[0]||0,REF[S.ex]))};
 /* ---- спасение от сбитого нуля (26.12): вес не может уехать дальше своего обычного пути. Уехал — значит, телефон сдвинулся и ноль неверный.
    Берём последние секунды движения и ищем такой ноль, при котором вес всё это время ходил по самому короткому пути туда-обратно ---- */
 const sgn=()=>S.place==='arm'?-1:1;
@@ -427,32 +435,32 @@ function machine(t){
   const v=M.v,c=st.cur;
   switch(st.phase){
     case 'rest':
-      if(v>tUp()&&!M.steady&&!M.hold){st.phase='up';const first=!st.reps;st.cur=st.rep={tUp:t,peak:v,p0:M.pos,pMax:M.pos,hits:0,first,cand:!first&&supReady(),fin:st.reps+1>=st.plan};Fight.go(first?'warm':'up');setPhase(first?'ЗАМАХ':'УДАР!','ph-up')}
+      if(v>tUp()&&!M.steady&&!M.hold){st.phase='up';const first=!st.reps;st.cur=st.rep={tUp:t,peak:v,p0:M.pos,pMax:M.pos,hits:0,first,cand:!first&&supReady(),fin:st.reps+1>=st.plan,sure:false,aS:M.avf,aPk:M.avf}}
       else if(st.reps>0&&t-st.lastRep>25)endSet('left');
       break;
     case 'up':{
-      c.peak=Math.max(c.peak,v);c.pMax=Math.max(c.pMax,M.pos);const p=prog();
+      c.peak=Math.max(c.peak,v);c.pMax=Math.max(c.pMax,M.pos);checkSure(c,M.avf);const p=prog();
       if(!Fight.climb&&st.fatigued&&!c.grind&&!c.tRel&&t-c.tUp>.8)c.grind=snd('hammer_grind',{loop:true,gain:.9}); // медленный дожим у отказа
       // «гибрид» (план 9.10): замах за весом, на S.rel пути молот срывается сам; встал раньше — срыв по замедлению
       // быстрый подъём: срываем раньше, чтобы молот попал ровно тогда, когда вес пришёл наверх
       // супер-удар снизу: только на повторе, который стоит целью подхода (план 9.25)
-      if(!c.v22&&p>=.22){c.v22=v;if(c.cand&&!c.tRel){c.cand=false;c.sup=true;Fight.go('sup')}}
-      if(!c.first&&!c.tRel&&(p>=(c.sup?Math.max(S.rel,.88):S.rel)||(!c.fin&&p>.55&&v<.45*c.peak)||(p>.5&&toTop(p,v/st.ref)<(c.sup?.36:LEAD))))release(c,t,p);
-      if(v<T_DN){c.tTop=t;st.phase='top';topReached(c,t)}
+      if(c.sure&&!c.v22&&p>=.22){c.v22=v;if(c.cand&&!c.tRel){c.cand=false;c.sup=true;Fight.go('sup')}}
+      if(c.sure&&!c.first&&!c.tRel&&(p>=(c.sup?Math.max(S.rel,.88):S.rel)||(!c.fin&&p>PART+.02&&v<.45*c.peak)||(p>.5&&toTop(p,v/st.ref)<(c.sup?.36:LEAD))))release(c,t,p);
+      if(v<T_DN){c.tTop=t;st.phase='top';sure(c);topReached(c,t)}
       else if((!c.attacked&&!c.tRel&&M.quiet>.6&&v<Math.max(.03,.5*tUp()))||t-c.tUp>7)abortRep();
       break}
     case 'top':
       c.pMax=Math.max(c.pMax,M.pos);if(v>=0)c.tLastPos=t;
-      if(v>T_UP)st.phase='up';
-      else if(v<-T_DN){c.tDown=Math.max(c.tTop,c.tLastPos||t);c.posTop=M.pos;st.phase='down';if(!c.first){Fight.go('ret');Fight.down(c.tDown)}setPhase(c.first?'ОПУСКАЙ':'ЩИТ','ph-down')}
-      else if(t-c.tTop>8)abortRep();
+      if(v>T_UP){st.phase='up';if(c.part){c.part=false;c.tUp=t}}
+      else if(v<-T_DN){c.tDown=Math.max(c.tTop,c.tLastPos||t);c.posTop=M.pos;st.phase='down';if(!c.first){Fight.go('ret');if(!c.part)Fight.down(c.tDown)}setPhase(c.first||c.part?'ОПУСКАЙ':'ЩИТ','ph-down')}
+      else if(t-c.tTop>(c.part?20:8))abortRep();
       break;
     case 'down':{
       const el=t-c.tDown;
       if(el>9){abortRep();break}
       const q=(c.posTop-M.pos)/pathOf(c);
       if(!c.ok&&el>=ECC_OK&&!c.skip){c.ok=true;beep(990,.12,'sine',.35)}
-      setPhase((c.first?'ОПУСКАЙ ':'ЩИТ ')+el.toFixed(1),c.ok?'ph-ok':'ph-down');
+      setPhase((c.first||c.part?'ОПУСКАЙ ':'ЩИТ ')+el.toFixed(1),c.ok?'ph-ok':'ph-down');
       // вес брошен: почти весь путь вниз пролетел слишком быстро. Наказание сразу, а не на следующем подъёме
       if(!c.q10&&q>=.1)c.q10=t;
       if(!c.q75&&q>=.75){c.q75=t-c.q10;if(c.q75<DROP&&!c.first&&c.attacked){c.broke=true;Fight.punish()}}
@@ -478,6 +486,7 @@ function topReached(c,t){
   // мелкий толчок (меньше трети обычного подъёма) — не повтор, а остановка стопки: игнорируем
   else if(c.amp<.04||c.con<.15||(st.reps>=2&&c.amp<.33*st.maxAmp)){c.skip=true;if(!c.tRel){st.phase='rest';st.cur=null;Fight.go('ret');setPhase('ТЯНИ','ph-rest')}return}
   else if(c.first){if(st.reps)st.ref=st.maxAmp=c.amp;else firstRep(c,t);if(Fight.climb&&!c.tRel){c.tRel=t;c.pRel=prog();Fight.go('rel')}}
+  else if(!c.tRel&&halfOf(c.amp)){c.part=true;st.amps.push(c.amp);return} // встал на полпути: ждём, пойдёт ли дальше
   else if(!c.tRel){c.weak=true;c.tRel=t;c.pRel=prog();Fight.go('rel',true)}
   setPhase('ДЕРЖИ','ph-down');
 }
@@ -541,11 +550,12 @@ function broken(c){
   if(st.php<=0)endSet('lost');
 }
 function finishRep(t){
-  const c=st.cur;c.ecc=c.tEnd-c.tDown;c.hold=c.tDown-c.tTop;
-  if(!c.attacked)attack(c,c.weak); // экран не успел нарисовать удар (вкладка спала) — повтор всё равно засчитан
+  const c=st.cur;c.ecc=c.tEnd-c.tDown;c.hold=c.tDown-c.tTop;if(!c.part&&!c.skip)st.amps.push(c.amp);
+  if(!c.attacked&&!c.part)attack(c,c.weak); // экран не успел нарисовать удар (вкладка спала) — повтор всё равно засчитан
   if(st.over)return;
   M.bot=true;M.quiet=0;M.still=[];M.odd=0;st.phase='rest';st.cur=null;Fight.go('rest');setPhase('ТЯНИ','ph-rest');
   if(c.first&&!c.skip){st.log.push(c);$('#sEcc').textContent=c.ecc.toFixed(1);$('#callout').textContent=Fight.car?L('Сдвинулась! Ещё раз.','It moved! Once more.'):Fight.climb?L('Есть! Лезь дальше.','Got it! Keep climbing.'):L('Молот заряжен. Бей!','Hammer charged. Strike!');render();return}
+  if(c.part)$('#callout').textContent=L('Не до конца. Ещё раз!','Not all the way. Once more!');
   if(!c.attacked)return;
   st.log.push(c);$('#sEcc').textContent=c.ecc.toFixed(1);$('#sLoss').textContent=Math.round((st.lastLoss||0)*100)+'%';
   if(!c.broke&&c.ecc>=ECC_OK)st.combo++;
@@ -689,9 +699,9 @@ function rainOn(){rainOff();const me=rain={};const go=()=>{if(rain!==me||!ac)ret
 // гул винтов Спарка: тянет — выше и громче; k<0 — тишина
 let hum=null;const humOff=()=>{if(hum){const h=hum;hum=null;try{h.g.gain.setTargetAtTime(0,ac.currentTime,.12)}catch(e){}setTimeout(()=>stopSnd(h.s),700)}};
 function humSet(k){if(k<0||!st||st.over)return humOff();if(!hum){if(!ac||!has('car_hum'))return;const s=ac.createBufferSource(),g=ac.createGain();s.buffer=BUF.car_hum[0];s.loop=true;g.gain.value=0;s.connect(g).connect(sfxBus);s.start();hum={s,g}}const t=ac.currentTime;hum.g.gain.setTargetAtTime(.35+.45*k,t,.15);hum.s.playbackRate.setTargetAtTime(1+.2*k,t,.15)}
-Car.init({M,st:()=>st,on:()=>Fight===Car,get rel(){return S.rel},impact:w=>attack(st.rep,w||(st.rep&&st.rep.weak)),hurt:broken,cue:(n,delay=0,gain=1)=>snd(n,{delay,gain}),hum:humSet,film(){$('#battle').classList.add('film');rainOff();humOff();snd('car_final',{bus:sfxBus})}});
-Climb.init({M,st:()=>st,on:()=>Fight===Climb,get rel(){return S.rel},impact:w=>attack(st.rep,w||(st.rep&&st.rep.weak)),hurt:broken,cue:(n,delay=0,gain=1)=>snd(n,{delay,gain}),film(){$('#battle').classList.add('film');rainOff();snd('climb_final',{bus:sfxBus})}});
-Fight.init({M,st:()=>st,get rel(){return S.rel},impact:w=>attack(st.rep,w||(st.rep&&st.rep.weak)),block:shieldHit,hurt:broken,land:()=>sfx.win(),cue:(n,delay=0,gain=1)=>snd(n,{delay,gain})});
+Car.init({M,st:view,on:()=>Fight===Car,get rel(){return S.rel},impact:w=>attack(st.rep,w||(st.rep&&st.rep.weak)),hurt:broken,cue:(n,delay=0,gain=1)=>snd(n,{delay,gain}),hum:humSet,film(){$('#battle').classList.add('film');rainOff();humOff();snd('car_final',{bus:sfxBus})}});
+Climb.init({M,st:view,on:()=>Fight===Climb,get rel(){return S.rel},impact:w=>attack(st.rep,w||(st.rep&&st.rep.weak)),hurt:broken,cue:(n,delay=0,gain=1)=>snd(n,{delay,gain}),film(){$('#battle').classList.add('film');rainOff();snd('climb_final',{bus:sfxBus})}});
+Fight.init({M,st:view,get rel(){return S.rel},impact:w=>attack(st.rep,w||(st.rep&&st.rep.weak)),block:shieldHit,hurt:broken,land:()=>sfx.win(),cue:(n,delay=0,gain=1)=>snd(n,{delay,gain})});
 const GO=$('#go'),goTxt=()=>Fight.car?L('Поднять','Lift'):Fight.climb?L('Лезть','Climb'):L('В бой','Fight'),pickScene=()=>{Fight={pull:Climb,dead:Car}[$('#ex').value]||BATTLE;$('#pullTip').hidden=Fight!==Climb;$('#deadTip').hidden=Fight!==Car;$('#howFight').hidden=!!Fight.climb},loadFight=()=>{pickScene();const F=Fight;if(F.ready){GO.disabled=false;GO.textContent=goTxt();return Promise.resolve()}return F.load(p=>{if(F!==Fight)return;GO.disabled=p<1;GO.textContent=p<1?L('Загрузка ','Loading ')+Math.round(p*100)+'%':goTxt()}).catch(e=>{GO.disabled=false;GO.textContent=L('Повторить загрузку','Retry loading');$('#startErr').textContent=L('Картинки боя не загрузились. Проверь интернет и нажми ещё раз.','Battle graphics failed to load. Check the connection and try again.');throw e})};
 $('#count').checked=COUNT;$('#count').addEventListener('change',e=>{COUNT=e.target.checked;try{localStorage.setItem('ironCount',COUNT?'1':'0')}catch(_){}if(COUNT&&ac)loadCount()});
 $('#ex').addEventListener('change',()=>{S.ex=$('#ex').value;S.target=goalOf(S.ex);showGoal();loadFight().catch(()=>{});if(ac&&S.ex==='pull')loadSnd(SNDC);if(ac&&S.ex==='dead')loadSnd(SNDK)});

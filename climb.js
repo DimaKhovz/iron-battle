@@ -133,7 +133,7 @@ function step(dt,t){
   if(S.mode==='hang'){S.idle+=dt;S.f=st.over?0:3-3*Math.cos(S.idle*1.5);if((up||S.rel)&&!st.over){S.mode='pull';S.said=false;X.cue('climb_creak',0,1.6)}}
   if(S.mode==='pull'){
     if(S.rel){adv(dt,Math.max(26,(TOP-S.f)/.22),TOP);if(S.f>=TOP){S.rel=false;top()}}
-    else if(up||st.phase==='top'){const T=Math.min(TOP-1,zf(cl((prog()+Math.max(0,M.v)/st.ref*.05)*(first?.92:1),0,1)));S.f+=cl((T-S.f)*(1-Math.exp(-dt*16)),-60*dt,140*dt);if(!S.said&&S.f>33){S.said=true;X.cue('climb_strain',0,st.fatigued?2:1.3)}}
+    else if(st.phase!=='rest'){const T=Math.min(TOP-1,zf(cl((prog()+Math.max(0,M.v)/st.ref*.05)*(first?.92:1),0,1)));S.f+=cl((T-S.f)*(1-Math.exp(-dt*16)),-60*dt,140*dt);if(!S.said&&S.f>33){S.said=true;X.cue('climb_strain',0,st.fatigued?2:1.3)}}
     else{S.f-=dt*40;if(S.f<=14){S.prev=S.f;S.pp=S.par;S.f=0;S.mode='hang';S.idle=0;S.fade=.12}}} // не дотянул: опустился обратно
   else if(S.mode==='sw'){const c=st.rep,late=up&&c&&c!==S.c;
     // переставил руки, встал на ступеньку и ждёт: она ломается, когда ты почти опустился, и он повисает вместе с тобой

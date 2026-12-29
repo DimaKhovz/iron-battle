@@ -78,7 +78,7 @@ function step(dt){
     if(S.rel){S.h=Math.min(1,S.h+dt*Math.max(2.2,(1-S.h)/.12));S.low=false;if(S.h>=1)top()}
     else if((up||(ph==='top'&&st.cur&&!st.cur.tRel))&&!st.over){ // машина идёт вместе с весом
       if(S.low&&S.col===D.cols.length-1&&S.h<.02&&left()>0){S.col-=Math.min(S.col,left());S.sp=null;flash(1);X.cue('climb_thunder',.25,.7)} // повторов больше, чем места для сдвига: молния, и он снова чуть раньше
-      const T=Math.min(.985,cl(prog()+Math.max(0,M.v)/st.ref*.05)*(first?.92:1));S.h+=cl((T-S.h)*(1-Math.exp(-dt*16)),-2.5*dt,5*dt);if(S.low&&S.h>.03){S.low=false;S.said=false;X.cue('car_creak',0,2.2);wheels(.08,3,.5)}if(!S.said&&S.h>.5){S.said=true;X.cue('climb_strain',0,st.fatigued?2:1.3);if(Math.random()<.5)X.cue('vor_scared',.35,.45)}}
+      const T=Math.min(.985,cl(prog()+Math.max(0,M.v)/st.ref*.05)*(first?.92:1));S.h+=cl((T-S.h)*(1-Math.exp(-dt*16)),-2.5*dt,5*dt);if(S.low&&S.h>.03){S.low=false;S.said=false;X.cue('car_creak',0,2.2);wheels(.08,3,.5)}S.hTop=S.h;if(!S.said&&S.h>.5){S.said=true;X.cue('climb_strain',0,st.fatigued?2:1.3);if(Math.random()<.5)X.cue('vor_scared',.35,.45)}}
     else if(!S.low){const c=st.rep;
       if(S.hard){S.vh+=16*dt;S.h-=S.vh*dt;if(S.h<=0){S.h=0;land(true)}}
       else{const q=ph==='down'&&c?cl((c.posTop-M.pos)/Math.max(.05,c.amp||st.ref)):ph==='top'?0:1,T=S.hTop*(1-q);S.h+=cl((T-S.h)*(1-Math.exp(-dt*14)),-3.4*dt,0);if(S.h<.012){S.h=0;land(false)}}}
