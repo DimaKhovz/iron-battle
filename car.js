@@ -124,10 +124,10 @@ requestAnimationFrame(frame);
 /* ---------- ЗАГРУЗКА ---------- */
 let loading=null;
 function load(onP){return loading||(loading=(async()=>{
-  const parts=[];let got=0;for(const f of['car.bin','car2.bin']){const r=await fetch(f+'?v='+VER);if(!r.ok)throw Error(r.status);const rd=r.body.getReader();for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;onP(Math.min(.8,got/BYTES*.8))}}
+  const parts=[];let got=0;for(const f of['car.bin','car2.bin']){const b=await getBin(f+'?v='+VER,0,n=>onP(Math.min(.8,(got+n)/BYTES*.8)));parts.push(b);got+=b.byteLength}
   if(got!==BYTES)throw Error('car.bin '+got);const all=await new Blob(parts).arrayBuffer(),n=new DataView(all).getUint32(0,true),d=JSON.parse(new TextDecoder().decode(new Uint8Array(all,4,n)));
   const blob=k=>{const[o,l]=d.files[k];return new Blob([new Uint8Array(all,4+n+o,l)],{type:'image/webp'})};d.fb=Array.from({length:d.n},(_,i)=>blob('k'+i));d.atlas=await createImageBitmap(blob('spark'),{premultiplyAlpha:'premultiply'});
-  const vr=await fetch('car_final.mp4?v='+VER);if(!vr.ok)throw Error(vr.status);const v=d.v=document.createElement('video');v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.src=URL.createObjectURL(new Blob([await vr.arrayBuffer()],{type:'video/mp4'}));v.load();onP(.95);
+  const vb=await getBin('car_final.mp4?v='+VER,0);const v=d.v=document.createElement('video');v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.src=URL.createObjectURL(new Blob([vb],{type:'video/mp4'}));v.load();onP(.95);
   D=d;gpu.init();for(const i of[0,1,2,3])fr.need(i);onP(1)})().catch(e=>{loading=null;throw e}))}
 const nop=()=>{};
 return{climb:true,car:true,thief:false,sup:false,vor:false,load,get ready(){return!!D},get fps(){return Math.round(fps)},init(x){X=x;M=x.M},pick:nop,

@@ -222,16 +222,16 @@ requestAnimationFrame(frame);
 /* ---------- ЗАГРУЗКА: fight.bin + fight2.bin (одно целое, разрезано пополам) = [длина описания][описание][картинки подряд] ---------- */
 let loading=null;
 function load(onProgress){return loading||(loading=(async()=>{const parts=[];let got=0;
-  for(const f of['fight.bin','fight2.bin']){const r=await fetch(f+'?v='+VER);if(!r.ok)throw Error(r.status);const rd=r.body.getReader();for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;onProgress(Math.min(.9,got/BYTES*.9))}}
+  for(const f of['fight.bin','fight2.bin']){const b=await getBin(f+'?v='+VER,0,n=>onProgress(Math.min(.9,(got+n)/BYTES*.9)),false);parts.push(b);got+=b.byteLength}
   if(got!==BYTES)throw Error('fight.bin '+got);
   const d=await unpack(await new Blob(parts).arrayBuffer(),p=>onProgress(.9+.1*p));D=d;VW=D.W;VH=D.H;GY=D.ground;water.init();hero.last=hero.meta();onProgress(1);loadSup()})().catch(e=>{loading=null;throw e}))}
 async function unpack(all,onP){const n=new DataView(all).getUint32(0,true),d=JSON.parse(new TextDecoder().decode(new Uint8Array(all,4,n))),L=d.files.slice();let k=0;
   const one=async()=>{while(L.length){const [name,x,y,o,len]=L.shift();await new Promise((ok,no)=>{const i=new Image();i.onload=()=>{i.ox=x;i.oy=y;IM[name]=i;ok()};i.onerror=()=>no(Error(name));i.src=URL.createObjectURL(new Blob([new Uint8Array(all,4+n+o,len)],{type:'image/webp'}))});k++;if(k%20===0)onP(k/d.files.length)}};
   await Promise.all(Array.from({length:8},one));return d}
 // супер-удар догружается в фоне, уже после старта: не успел или не загрузился — бой идёт с обычными ударами
-let supOK=false;async function loadSup(){try{const r=await fetch('super.bin?v='+SVER);if(!r.ok)throw Error(r.status);const d=await unpack(await r.arrayBuffer(),()=>{});D.su=d.su;D.suSteps=d.suSteps;D.fly=d.fly;supOK=true}catch(e){console.warn('без супер-удара:',e.message)}loadVor()}
+let supOK=false;async function loadSup(){try{const d=await unpack(await getBin('super.bin?v='+SVER,0,()=>{},false),()=>{});D.su=d.su;D.suSteps=d.suSteps;D.fly=d.fly;supOK=true}catch(e){console.warn('без супер-удара:',e.message)}loadVor()}
 // Воришка тоже догружается в фоне: пока его нет, выходит охранник
-let vorOK=false;async function loadVor(){try{const r=await fetch('vor.bin?v='+VVER);if(!r.ok)throw Error(r.status);const d=await unpack(await r.arrayBuffer(),()=>{});D.V=d.V;vorOK=true}catch(e){console.warn('без Воришки:',e.message)}}
+let vorOK=false;async function loadVor(){try{const d=await unpack(await getBin('vor.bin?v='+VVER,0,()=>{},false),()=>{});D.V=d.V;vorOK=true}catch(e){console.warn('без Воришки:',e.message)}}
 return{load,get ready(){return!!D},get sup(){return supOK},get vor(){return vorOK},get thief(){return foe===thief},pick(v){foe=v&&vorOK?thief:guard},get fps(){return Math.round(fps)},init(x){X=x;M=x.M},reset(){if(!D)return;st=X.st();hero.reset();hero.last=hero.meta();foe.reset();junk.length=0;blackT=0;fx.length=0;plates.length=0;shake=0},
   go(m,weak){st=X.st();if(D)hero.go(m,weak)},down(t){foe.nextRam=t+.95},punish(){if(D)foe.strikeNow();else X.hurt(X.st().rep)},away(){foe.leave()},_:{hero,guard,thief,junk,frame,water,splash,fx}}
 })();

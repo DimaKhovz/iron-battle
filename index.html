@@ -188,9 +188,10 @@ body:not(.ble) .forBle,body.ble .forPhone{display:none!important}#bleTxt{font-we
 
 </div>
 <script src="sensor.js?v=dd4351ed"></script>
-<script src="fight.js?v=3c12b548"></script>
-<script src="car.js?v=f711e8e8"></script>
-<script src="climb.js?v=bc3def96"></script>
+<script src="load.js?v=73c66ed4"></script>
+<script src="fight.js?v=1fc27a6b"></script>
+<script src="car.js?v=7ce2dedf"></script>
+<script src="climb.js?v=ad6a2d2f"></script>
 <script>
 {
 const BATTLE=window.Fight;let Fight=BATTLE; // Fight — текущая сцена: бой или подъём (Climb, те же вызовы)
@@ -668,8 +669,9 @@ $('#saveRec').addEventListener('click',()=>{if(!bleRec)return;let log=null;try{l
 
 /* ---- старт ---- */
 async function start(demo){
+  if(start.w)return;
   if(!demo&&S.src==='ble'&&bleK!=='on'&&!(await bleConnect()))return;
-  $('#startErr').textContent='';S.ex=$('#ex').value;try{await loadFight()}catch(e){return}
+  S.ex=$('#ex').value;$('#startErr').textContent='';if(!Fight.ready){start.w=true;$('#startErr').textContent=L('Сцена ещё загружается. Начнётся сама.','The scene is still loading. It will start by itself.')}try{await loadFight()}catch(e){return}finally{start.w=false}$('#startErr').textContent='';
   S.rel=+$('#rel').value/100;S.place=$('#place').value;S.target=goalOf(S.ex);showGoal();S.voice=$('#voice').value==='1';
   try{initAudio();ac.resume()}catch(e){}
   try{wake=await navigator.wakeLock?.request('screen')}catch(e){}

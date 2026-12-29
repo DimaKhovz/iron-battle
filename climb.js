@@ -3,7 +3,7 @@
    Мокрую стену, дождь, брызги, капли и конец верёвки рисует видеокарта телефона; не успевает — сцена сама упрощается (QL). */
 'use strict';
 window.Climb=(()=>{
-const VER='bd3c280d',BYTES=32785942;
+const VER='30f50d77',SZ=[3958229,2893344,5903037,4292272];
 const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),mix=(a,b,t)=>a+(b-a)*t,ss=x=>{x=cl(x);return x*x*(3-2*x)},now=()=>performance.now()/1000,rnd=(a,b)=>a+Math.random()*(b-a);
 const cv=document.querySelector('#climb'),g=cv.getContext('2d',{alpha:false});
 let D=null,X=null,M=null,st=null,sc=1,ox=0,oy=0,shake=0,lt=0,cw=0,ch=0,fps=60;
@@ -111,9 +111,9 @@ precision mediump float;in vec3 q;out vec4 o;void main(){if(q.z<0.){float v=q.y,
 /* ---------- КАДРЫ Done: раскодированными держим только ближайшие ---------- */
 const fr={bmp:new Map(),busy:new Set(),
   idx(f){const A=D.F;let a=0,b=A.length-1;while(b-a>1){const m=a+b>>1;A[m]<=f?a=m:b=m}return Math.abs(A[a]-f)<=Math.abs(A[b]-f)?a:b},
-  id(f,p){return this.idx(f)+p*D.F.length}, // p — с какой стороны камера в этом повторе
-  need(i){if(this.bmp.has(i)||this.busy.has(i)||this.busy.size>5)return;this.busy.add(i);createImageBitmap(D.fb[i],{premultiplyAlpha:'premultiply'}).then(b=>{this.busy.delete(i);this.bmp.set(i,b)}).catch(()=>this.busy.delete(i))},
-  ahead(f,sp,p){const N=D.F.length,W=[this.id(f,p)];for(let k=1;k<=7;k++){let q=f+sp*k/45,r=p;if(q>END){q-=END;r=1-p}W.push(this.id(q,r))}W.push(f>60?(1-p)*N:p*N,(f>60?(1-p)*N:p*N)+1);const keep=new Set(W);W.forEach(i=>this.need(i));if(this.bmp.size>22)for(const [i,b] of this.bmp){if(this.bmp.size<=16)break;if(!keep.has(i)&&Math.abs(i-W[0])>3){b.close();this.bmp.delete(i)}}},
+  id(f,p){const j=this.idx(f),i=j+p*D.F.length;return D.fb[i]?i:j-j%2}, // кадр ещё не докачался — берём соседний; // p — с какой стороны камера в этом повторе
+  need(i){if(!D.fb[i]||this.bmp.has(i)||this.busy.has(i)||this.busy.size>5)return;this.busy.add(i);createImageBitmap(D.fb[i],{premultiplyAlpha:'premultiply'}).then(b=>{this.busy.delete(i);this.bmp.set(i,b)}).catch(()=>this.busy.delete(i))},
+  ahead(f,sp,p){const N=D.F.length,W=[this.id(f,p)];for(let k=1;k<=7;k++){let q=f+sp*k/45,r=p;if(q>END){q-=END;r=D.side?1-p:0}W.push(this.id(q,r))}W.push(f>60?(1-p)*N:p*N,(f>60?(1-p)*N:p*N)+1);const keep=new Set(W);W.forEach(i=>this.need(i));if(this.bmp.size>22)for(const [i,b] of this.bmp){if(this.bmp.size<=16)break;if(!keep.has(i)&&Math.abs(i-W[0])>3){b.close();this.bmp.delete(i)}}},
   get(f,p){const N=D.F.length,i=this.id(f,p);if(this.bmp.has(i))return i;let best=-1,d=1e9;for(const k of this.bmp.keys()){const e=Math.abs(D.F[k%N]-f)+((k/N|0)===p?0:1e3);if(e<d){d=e;best=k}}return best}};
 /* ---------- ДВИЖЕНИЕ ---------- */
 const prog=()=>st&&st.cur?(M.pos-st.cur.p0)/st.ref:0;
@@ -122,11 +122,11 @@ const zf=p=>{const L=D.pull;let i=1;while(i<L.length-1&&L[i][0]<p)i++;const a=L[
 const EV=[[53,()=>X.cue('climb_creak',0,1.2)],[64,()=>X.cue('climb_hand',0,1.6)],[76,()=>{X.cue('climb_hand',0,1.6);X.cue('climb_step',.02,1.8)}],[WAIT+1,()=>{X.cue('climb_snap',0,.85);X.cue('climb_step',0,1.2);shake=Math.max(shake,7)}],[91,()=>{X.cue('climb_snap',0,.9);shake=Math.max(shake,9)}],
   [JERK-1,()=>{const h=S.hard;X.cue('climb_jerk',0,h?1:.6);S.sagV+=h?260:110;shake=Math.max(shake,h?24:10);if(h){S.hard=null;S.hurt=now();if(!st.ended)X.hurt(h)}else if(Math.random()<.4)X.cue('done_hurt',.03,.3)}],[117,()=>X.cue('climb_debris',0,2.5)]];
 function flash(a){S.flash=now();S.amp=a}
-function wrap(){S.prev=S.f;S.pp=S.par;S.par=1-S.par;S.f=0;S.n--;S.mode='hang';S.idle=0;S.fade=.12;
+function wrap(){S.prev=S.f;S.pp=S.par;S.par=D.side?1-S.par:0;S.f=0;S.n--;S.mode='hang';S.idle=0;S.fade=.12;
   if(S.n<NMIN){S.n=NMIN;flash(1);X.cue('climb_thunder',.25,.7)}} // последний повтор не дожат: пока ослепила молния, он снова на последней ступеньке перед крышей
 function adv(dt,rate,to){const a=S.f;S.f=Math.min(to,a+rate*dt);for(const e of EV)if(a<e[0]&&S.f>=e[0])e[1]()}
 function top(){S.go=false;S.c=st.rep;const r=X.impact(S.weak);S.mode='sw';if(r&&r.kill)film()}
-function film(){if(S.film)return;S.film=now();S.mode='film';flash(1.6);const v=D.v;S.vt=0;try{v.currentTime=0;const p=v.play();p&&p.catch(()=>{S.film=-1})}catch(e){S.film=-1}X.film()}
+function film(){if(S.film)return;S.film=now();S.mode='film';flash(1.6);const v=D.v;S.vt=0;if(!v)S.film=-1;else try{v.currentTime=0;const p=v.play();p&&p.catch(()=>{S.film=-1})}catch(e){S.film=-1}X.film()}
 function step(dt,t){
   const up=st.phase==='up',first=st.cur&&st.cur.first;if(st.won&&!S.film)film();
   if(S.mode==='film'){S.f=Math.min(WAIT,S.f+30*dt);return}
@@ -161,12 +161,18 @@ requestAnimationFrame(frame);
 /* ---------- ЗАГРУЗКА ---------- */
 let loading=null;
 function load(onP){return loading||(loading=(async()=>{
-  const parts=[];let got=0;for(const f of['climb.bin','climb2.bin','climb3.bin']){const r=await fetch(f+'?v='+VER);if(!r.ok)throw Error(r.status);const rd=r.body.getReader();for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;onP(Math.min(.8,got/BYTES*.8))}}
-  if(got!==BYTES)throw Error('climb.bin '+got);const all=await new Blob(parts).arrayBuffer(),n=new DataView(all).getUint32(0,true),d=JSON.parse(new TextDecoder().decode(new Uint8Array(all,4,n)));
-  const blob=k=>{const[o,l]=d.files[k];return new Blob([new Uint8Array(all,4+n+o,l)],{type:'image/webp'})};d.fb=d.fm.map((_,i)=>blob('k'+i));d.im={};for(const k of['sky','tile','top','krep','hook','rel','reltop','noise','broad'])d.im[k]=await createImageBitmap(blob(k),{premultiplyAlpha:'premultiply'});
-  {const [o,l]=d.files.pts,q=new Int16Array(all.slice(4+n+o,4+n+o+l));d.pts=[];let j=0;for(let i=0;i<d.fm.length;i++){const m=q[j++];d.pts.push(q.subarray(j,j+m*4));j+=m*4}}
-  const vr=await fetch('climb_final.mp4?v='+VER);if(!vr.ok)throw Error(vr.status);const v=d.v=document.createElement('video');v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.src=URL.createObjectURL(new Blob([await vr.arrayBuffer()],{type:'video/mp4'}));v.load();onP(.95);
-  D=d;view.init();for(const i of[0,1,2,3])D.F[i]!=null&&fr.need(i);onP(1)})().catch(e=>{loading=null;throw e}))}
+  // старт — после climb.bin (фоны и половина кадров первой стороны); остальные кадры и ролик докачиваются во время подхода
+  const all=await getBin('climb.bin?v='+VER,SZ[0],n=>onP(Math.min(.95,n/SZ[0]*.95))),n=new DataView(all).getUint32(0,true),d=JSON.parse(new TextDecoder().decode(new Uint8Array(all,4,n)));
+  const at=k=>{const[p,o,l]=d.files[k];return[p,o+(p?0:4+n),l]},blob=(k,b)=>{const[,o,l]=at(k);return new Blob([new Uint8Array(b,o,l)],{type:/^k\d/.test(k)?'image/avif':'image/webp'})};
+  d.fb=[];d.side=false;const put=(p,b)=>{for(let i=0;i<d.fm.length;i++)if(d.files['k'+i][0]===p)d.fb[i]=blob('k'+i,b)};put(0,all);
+  d.im={};for(const k of['sky','tile','top','krep','hook','rel','reltop','noise','broad'])d.im[k]=await createImageBitmap(blob(k,all),{premultiplyAlpha:'premultiply'});
+  {const [,o,l]=at('pts'),q=new Int16Array(all.slice(o,o+l));d.pts=[];let j=0;for(let i=0;i<d.fm.length;i++){const m=q[j++];d.pts.push(q.subarray(j,j+m*4));j+=m*4}}
+  D=d;view.init();for(const i of[0,2])fr.need(i);onP(1);rest(d,put)})().catch(e=>{loading=null;throw e}))}
+async function rest(d,put){for(;;)try{
+  if(!d.v){const b=await getBin('climb_final.mp4?v='+VER,SZ[3]),v=document.createElement('video');v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.src=URL.createObjectURL(new Blob([b],{type:'video/mp4'}));v.load();d.v=v}
+  if(!d.odd){put(1,await getBin('climb2.bin?v='+VER,SZ[1]));d.odd=true}
+  if(!d.side){put(2,await getBin('climb3.bin?v='+VER,SZ[2]));d.side=true}
+  return}catch(e){console.warn('подъём докачивается:',e.message);await new Promise(r=>setTimeout(r,5000))}}
 const nop=()=>{};
 return{climb:true,thief:false,sup:false,vor:false,load,get ready(){return!!D},get fps(){return Math.round(fps)},init(x){X=x;M=x.M},pick:nop,
   reset(){if(!D)return;st=X.st();Object.assign(S,{f:0,n:st.plan-5,mode:'hang',rel:false,go:false,hard:null,hurt:0,fade:0,film:0,vt:0,sag:0,sagV:0,flash:-9,par:0,pp:0});shake=0;view.reset();try{D.v.pause();D.v.currentTime=0}catch(e){}},
