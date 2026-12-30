@@ -351,6 +351,8 @@ function autoBias(av,t){
   const [w,m]=span(M.still);if(w>=M.nf)return;
   // вес «едет», а ускорение ровное: на самом деле всё стоит, ноль сбит (телефон сдвинулся). Не ждём 7 секунд, снимаем ноль заново
   M.flat=t-(M.flatT||0)<.1?M.flat+t-M.flatT:0;M.flatT=t;
+  // медленный ровный подъём у отказа (30.12): толчок и спад уже были, теперь вес едет ровно или мягко тормозит у верха. Это не сбой, пока вес не уехал дальше обычного пути. Только внутри подхода: после смены руки телефон мог сдвинуться
+  if(st.phase==='up'&&st.cur.sure&&st.reps>=1&&st.cur.tUp-st.lastRep<6&&(m-M.bias)*sgn()<0.05&&(m-M.bias)*sgn()>-0.2&&prog()<1.15&&M.flat<6){if(M.flat>.6)st.cur.glide=true;return}
   if(st.phase!=='rest'&&M.flat>(st.phase==='up'?1.2:2.2)&&(st.phase==='up'||Math.abs(m-M.bias)>.05)){M.bias=m;M.v=0;kfInit(.03);if(st.phase!=='top'){abortRep();M.bot=false;M.pos=0}return}
   if(st.phase!=='rest'){M.steady=st.phase==='up'?Math.abs(M.v)<.05:true;return}
   const d=m-M.bias;if(Math.abs(d)>.05){M.odd=M.odd||t;if(t-M.odd<2.5)return}else M.odd=0; // большая разница = хвост движения, верим после 2,5 с тишины
@@ -367,7 +369,7 @@ function bottom(){M.bot=false;kfSee(0,0,Math.abs(M.pos)>.15?.15:.05)}
 // путь вниз: датчик иногда занижает подъём на пару сантиметров, поэтому для полного повтора берём не меньше привычного пути
 const pathOf=c=>Math.max(.04,c.amp>=.55*st.maxAmp?Math.max(c.amp,.9*st.maxAmp):c.amp);
 // начало подъёма: чем короче путь веса, тем меньше его скорость, иначе медленный подъём у отказа не заметим
-const tUp=()=>st.reps?cl(.35*st.ref,.06,T_UP):.1;
+const tUp=()=>st.reps?cl(.35*st.ref,.06,.08):.1;
 const prog=()=>st.cur?(M.pos-st.cur.p0)/st.ref:0;
 function abortRep(){const c=st.cur,seen=!c||c.sure;if(c)stopSnd(c.grind);st.phase='rest';st.cur=null;kfSee(1,0,.05);M.bot=true;if(seen){Fight.go('ret');setPhase('ТЯНИ','ph-rest')}}
 /* ---- герой двигается только вместе с датчиком (Дима, 29.12). Сбитый ноль похож на начало подъёма, но ускорение при нём ровное, а у настоящего подъёма толчок и спад.
@@ -420,7 +422,7 @@ function feed(av,dt,t){
   M.avf+=(av-M.avf)*.35;const A=M.avf;
   M.quiet=Math.abs(A)<M.q?M.quiet+dt:0;M.q2t=Math.abs(A)<M.q2?M.q2t+dt:0;
   kfStep(dt);M.v+=A*dt;
-  if(st.phase==='top'?M.q2t>.45:M.quiet>{rest:.3,up:2.5,down:6}[st.phase]){
+  if(st.phase==='top'?M.q2t>.45:M.quiet>{rest:.3,up:st.cur&&st.cur.glide?7:2.5,down:6}[st.phase]){
     if(st.phase==='up'||st.phase==='down')M.v=0;else kfSee(1,0,.04)}
   M.pos+=M.v*dt;
   if(M.bot&&st.phase==='rest'&&(M.v>=0||M.quiet>.3))bottom();
@@ -445,9 +447,9 @@ function machine(t){
       // быстрый подъём: срываем раньше, чтобы молот попал ровно тогда, когда вес пришёл наверх
       // супер-удар снизу: только на повторе, который стоит целью подхода (план 9.25)
       if(c.sure&&!c.v22&&p>=.22){c.v22=v;if(c.cand&&!c.tRel){c.cand=false;c.sup=true;Fight.go('sup')}}
-      if(c.sure&&!c.first&&!c.tRel&&(p>=(c.sup?Math.max(S.rel,.88):S.rel)||(!c.fin&&p>PART+.02&&v<.45*c.peak)||(p>.5&&toTop(p,v/st.ref)<(c.sup?.36:LEAD))))release(c,t,p);
+      if(c.sure&&!c.first&&!c.tRel&&(!c.glide||v<.75*c.peak)&&(p>=(c.sup?Math.max(S.rel,.88):S.rel)||(!c.fin&&p>PART+.02&&v<.45*c.peak)||(p>.5&&toTop(p,v/st.ref)<(c.sup?.36:LEAD))))release(c,t,p);
       if(v<T_DN){c.tTop=t;st.phase='top';sure(c);topReached(c,t)}
-      else if((!c.attacked&&!c.tRel&&M.quiet>.6&&v<Math.max(.03,.5*tUp()))||t-c.tUp>7)abortRep();
+      else if((!c.attacked&&!c.tRel&&M.quiet>.6&&v<Math.max(.03,.5*tUp()))||t-c.tUp>(c.glide?10:7))abortRep();
       break}
     case 'top':
       c.pMax=Math.max(c.pMax,M.pos);if(v>=0)c.tLastPos=t;
