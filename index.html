@@ -249,11 +249,11 @@ body.s-title #restC,body.s-battle #restC,body.s-end #restC{display:none}.timer{f
 
 </div>
 <script src="sensor.js?v=dd4351ed"></script>
-<script src="load.js?v=c55498d8"></script>
+<script src="load.js?v=63f73c15"></script>
 <script src="fight.js?v=f87f9b6a"></script>
 <script src="car.js?v=802bf4d7"></script>
 <script src="climb.js?v=592b890a"></script>
-<script src="bot.js?v=6a89dbb6"></script>
+<script src="bot.js?v=479f1eab"></script>
 <script>
 {
 const BATTLE=window.Fight;let Fight=BATTLE; // Fight — текущая сцена: бой или подъём (Climb, те же вызовы)
@@ -647,7 +647,7 @@ function finishRep(t){
 }
 function win(sup){
   st.over=st.won=true;if(Fight.climb){const me=st;render();heart();$('#callout').textContent='';setPhase('ПОБЕДА','ph-up');setTimeout(()=>{if(st===me)endSet('won')},8900);return} // пока идёт ролик последнего повтора
-  if(Fight.bot){const me=st;render();heart();$('#callout').textContent='';setPhase('','ph-up');$('#battle').classList.add('fly'); // оседает на колено и гаснет
+  if(Fight.bot){Bot.finale();const me=st;render();heart();$('#callout').textContent='';setPhase('','ph-up');$('#battle').classList.add('fly'); // оседает на колено и гаснет
     setTimeout(()=>{if(st!==me)return;setPhase('ПОБЕДА','ph-up');say(L('Электрик обесточен!','The electrician is powered down!'),true)},5200);setTimeout(()=>{if(st===me)endSet('won')},9300);return}
   const me=st,txt=()=>{if(st!==me)return;$('#battle').classList.remove('fly');setPhase('ПОБЕДА','ph-up');say(Fight.thief?L('Мешок пуст! Воришка удирает!','The sack is empty! The thief runs for it!'):L('Охранник разбит!','The guard is down!'),true)};
   if(sup){if(!M.sim)try{localStorage.setItem('ironSup','1')}catch(e){} // показ супер-удар не «тратит»
