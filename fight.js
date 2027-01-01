@@ -89,9 +89,11 @@ const guard={x:0,y:0,mode:'h',t0:0,ht:0,sx:0,sy:0,q:1,nv:0,fd:0,prv:null,
 /* ---------- ВОРИШКА (второй враг): кадры из vor.bin. k: h стоит, a шажок-прыжок, t бросает банку, x получил молотом, w удирает вправо (победа), f удирает в туман, s бьёт мешком ---------- */
 const junk=[];let blackT=0,clinkT=0;
 function toss(k,x,y,vx,vy,g){{const L=junk.filter(p=>!p.out);if(L.length>17)L[0].out=1}junk.push({k,x,y,vx,vy,g:g||GY+(Math.random()<.35?rnd(-22,0):rnd(0,120)),a:rnd(0,12),w:rnd(14,34)*(Math.random()<.5?-1:1),r:rnd(0,6.28),b:0,q:0,s:Math.random()*2|0})}
-const thief={k:'h',l:0,u:0,q:1,bx:0,x:0,y:0,nextRam:0,can:null,sp:null,prv:null,fd:0,
+// сколько секунд вес ещё будет опускаться: путь идёт плавной волной, по пройденной доле и времени видно остаток
+const downLeft=t=>{const c=st.cur,q=cl((c.posTop-M.pos)/Math.max(.05,c.amp||st.ref),.02,.98),el=t-c.tDown;return el*(Math.PI/Math.acos(1-2*q)-1)};
+const thief={by:null,k:'h',l:0,u:0,q:1,bx:0,x:0,y:0,nextRam:0,can:null,sp:null,prv:null,fd:0,
   BK(){return D.V.back[0]-D.V.fwd[0]},
-  reset(){Object.assign(this,{k:'h',l:0,u:0,q:1,bx:this.BK(),rx:0,x:this.BK(),y:0,nextRam:0,can:null,held:false,sp:null,prv:null,fd:0,jig:9,wk:'',gone:false})},
+  reset(){Object.assign(this,{by:null,k:'h',l:0,u:0,q:1,bx:this.BK(),rx:0,x:this.BK(),y:0,nextRam:0,can:null,held:false,sp:null,prv:null,fd:0,jig:9,wk:'',gone:false})},
   go(k,q=1,u=0,f=11){if(this.sp){this.prv=this.sp;this.px=this.x;this.fd=1;this.fv=f}this.k=k;this.q=q;this.u=u;this.warm(k,u)},
   L(k,l){return D.V.f[l+k]},
   warm(k,u){const L=this.L(k,this.l);if(!L)return;let i=0;while(i<L.length-1&&L[i].t<u)i++;for(let j=i;j<Math.min(L.length,i+5);j++)IM[L[j].n]?.decode?.().catch(()=>{})},
@@ -107,18 +109,19 @@ const thief={k:'h',l:0,u:0,q:1,bx:0,x:0,y:0,nextRam:0,can:null,sp:null,prv:null,
   strikeNow(){if(st.ended){this.l=this.l<3?1:3;this.rx=this.bx-this.BK();this.bx=0;this.go('s');this.slam=false;X.cue('vor_jump',.38);return}
     if(this.can){const c=this.can;c.miss=true;c.fx=c.x;c.fy=c.y;c.t0=now();c.t1=Math.max(c.t1,c.t0+.14);return}
     this.miss=true;this.held=true;if(this.k==='t'&&this.u>.6&&this.u<.84){this.q=1.6;return}this.go('t',1.6,.70,20)},
-  throwCan(t,T){const h=D.V.hand;this.held=false;this.can={t0:t,t1:t+T,fx:h[0]+this.x,fy:h[1],x:h[0]+this.x,y:h[1],miss:this.miss,a:0};this.miss=false},
+  throwCan(t,T){const h=D.V.hand;this.held=false;this.can={t0:t,t1:t+T,fx:h[0]+this.x,fy:h[1],x:h[0]+this.x,y:h[1],miss:this.miss,a:0,by:this.by};this.miss=false},
   flight(dt,t){const c=this.can;if(!c)return;const m=hero.meta(),G=m.g,tx=c.miss?m.e[0]+14:G[0]+16,ty=c.miss?m.e[1]+104:G[1]-10,T=c.t1-c.t0,k=cl((t-c.t0)/T);c.x=mix(c.fx,tx,k);c.y=mix(c.fy,ty,k)-1373*T*T*k*(1-k);c.a+=dt*28;
-    if(k>=1){this.can=null;if(st.over&&!c.miss)return;if(c.miss){hero.drop=1;contact(true);toss('can',tx+8,ty,rnd(60,190),-rnd(120,260))}else{contact(false);toss('can',tx+10,ty,rnd(180,420),-rnd(260,480))}this.nextRam=t+[1.15,1.28,1.6][st.stage]}},
+    if(k>=1){this.can=null;if(st.over&&!c.miss)return;if(c.miss){hero.drop=1;contact(true);toss('can',tx+8,ty,rnd(60,190),-rnd(120,260))}else{contact(false,c.by);toss('can',tx+10,ty,rnd(180,420),-rnd(260,480))}this.nextRam=t+[1.15,1.28,1.6][st.stage]}},
   step(dt,t){this.u+=dt*this.q;this.jig+=dt;const down=st.phase==='down'&&st.cur&&!st.over,BK=this.BK(),TC=1.24/1.3;
     const near=(hero.mode==='up'&&st.cur&&!st.cur.first&&prog()>.10)||hero.mode==='rel'; // герой замахнулся: подскакивает ближе, под молот
     if(this.k==='x'&&this.u>=1.6||this.k==='a'&&this.end()||this.k==='t'&&this.end()){if(this.k==='a')this.bx=this.hx1;this.go('h',1,0,this.k==='a'?14:8)}
     const free=this.k==='h'||(this.k==='x'&&this.u>.62)||(this.k==='t'&&this.u>1.05&&!this.can);
-    if(free&&down&&st.cur.attacked&&!st.cur.hurt&&this.nextRam&&t>=this.nextRam-TC){this.miss=false;this.held=false;this.go('t',1.3);X.cue('vor_rummage',.2)}
+    if(free&&down&&st.cur.attacked&&!st.cur.hurt&&this.nextRam&&t>=this.nextRam-TC&&(this.by!==st.cur||downLeft(t)>.7)){this.by=st.cur;this.miss=false;this.held=false;this.go('t',1.3);X.cue('vor_rummage',.2)}
     else if(free&&!st.over){const to=near?0:BK;if(Math.abs(this.bx-to)>2&&(near||this.k==='h')){this.hx0=this.bx;const d=to-this.bx;this.hx1=Math.abs(d)<100?to:this.bx+d/2;this.go('a',near?hero.mode==='rel'?2.4:1.45:1.1,0,14)}}
     let x=this.bx;
     if(this.k==='a'){if(hero.mode==='rel')this.q=2.4;x=mix(this.hx0,this.hx1,ss((this.u-.07)/.22));if(this.end())this.bx=this.hx1}
-    if(this.k==='t'){if(this.u<.84&&!this.miss&&!down)this.go('h',1,0,8);else if(this.u>=.84&&!this.can&&(this.held||this.u-dt*this.q<.84)){this.throwCan(t,this.miss?.17:.40/1.3)}}
+    if(this.k==='t'){if(this.u<.84&&!this.miss&&!down)this.q=2; // вес уже внизу: начатый замах не бросаем, а доводим быстрее (Дима, 01.01)
+      if(this.u>=.84&&!this.can&&(this.held||this.u-dt*this.q<.84)){this.throwCan(t,this.miss?.17:.40/1.3)}}
     this.flight(dt,t);
     if('xwfs'.includes(this.k)){x=(this.k==='x'?0:this.bx)+this.rx*Math.exp(-this.u*9)}
     if(this.k==='s'&&!this.slam&&this.u>=.70){this.slam=true;blackT=t;hero.drop=1;hero.hurtT=t;hero.kick=4;shake=26;for(let i=0;i<3;i++)this.lose(1,.8)}
@@ -197,7 +200,7 @@ function impact(weak){const r=X.impact(weak);if(!r)return;const pw=r.pw,u=hero.s
   shake=16*pw;sparks(h[0]+26,h[1]+16,Math.round((r.crit?80:46)*pw),1.5);dust(h[0]+30,h[1]+10);
   if(foe===guard){if(r.from<1&&r.stage>=1)drop(1);if(r.from<2&&r.stage>=2)drop(2)}if(r.stage>r.from||r.crit)spk.joy=now()+.3;
   if(r.kill){foe.fall();spk.joy=now();setTimeout(()=>{hero.pend=null;hero.mode='rest'},1000);return}foe.hit(foe===thief&&r.crit?1.15:pw)}
-function contact(forced){if(st.over&&!forced)return;const c=st.rep,m=hero.meta().g;
+function contact(forced,by){if(st.over&&!forced)return;const c=by||st.rep,m=hero.meta().g;
   if(forced||(c&&c.broke&&!c.hurt)){hero.hurtT=now();hero.kick=2.6;shake=14;X.hurt(c);return}
   sparks(m[0],m[1],st.stage===2?10:22,-1);hero.kick=st.stage===2?.5:1;shake=Math.max(shake,st.stage===2?3:6);X.block(c)}
 let lt=0,cw=0,chh=0;function frame(ms){requestAnimationFrame(frame);if(!D||!X||!cv.offsetParent&&!cv.getClientRects().length)return;st=X.st();if(!st)return;if(Math.abs(cv.clientWidth-cw)>1||Math.abs(cv.clientHeight-chh)>1){cw=cv.clientWidth;chh=cv.clientHeight;size()}const t=now(),dt=cl(t-lt||.016,.001,.05);lt=t;fps+=(1/dt-fps)*.03;
@@ -224,14 +227,14 @@ let loading=null;
 function load(onProgress){return loading||(loading=(async()=>{const parts=[];let got=0;
   for(const f of['fight.bin','fight2.bin']){const b=await getBin(f+'?v='+VER,0,n=>onProgress(Math.min(.9,(got+n)/BYTES*.9)),false);parts.push(b);got+=b.byteLength}
   if(got!==BYTES)throw Error('fight.bin '+got);
-  const d=await unpack(await new Blob(parts).arrayBuffer(),p=>onProgress(.9+.1*p));D=d;VW=D.W;VH=D.H;GY=D.ground;water.init();hero.last=hero.meta();onProgress(1);loadSup()})().catch(e=>{loading=null;throw e}))}
+  const d=await unpack(await new Blob(parts).arrayBuffer(),p=>onProgress(.9+.1*p));D=d;VW=D.W;VH=D.H;GY=D.ground;water.init();hero.last=hero.meta();onProgress(1);loadSup();loadVor()})().catch(e=>{loading=null;throw e}))}
 async function unpack(all,onP){const n=new DataView(all).getUint32(0,true),d=JSON.parse(new TextDecoder().decode(new Uint8Array(all,4,n))),L=d.files.slice();let k=0;
   const one=async()=>{while(L.length){const [name,x,y,o,len]=L.shift();await new Promise((ok,no)=>{const i=new Image();i.onload=()=>{i.ox=x;i.oy=y;IM[name]=i;ok()};i.onerror=()=>no(Error(name));i.src=URL.createObjectURL(new Blob([new Uint8Array(all,4+n+o,len)],{type:'image/webp'}))});k++;if(k%20===0)onP(k/d.files.length)}};
   await Promise.all(Array.from({length:8},one));return d}
 // супер-удар догружается в фоне, уже после старта: не успел или не загрузился — бой идёт с обычными ударами
-let supOK=false;async function loadSup(){try{const d=await unpack(await getBin('super.bin?v='+SVER,0,()=>{},false),()=>{});D.su=d.su;D.suSteps=d.suSteps;D.fly=d.fly;supOK=true}catch(e){console.warn('без супер-удара:',e.message)}loadVor()}
+let supOK=false;async function loadSup(){try{const d=await unpack(await getBin('super.bin?v='+SVER,0,()=>{},false),()=>{});D.su=d.su;D.suSteps=d.suSteps;D.fly=d.fly;supOK=true}catch(e){console.warn('без супер-удара:',e.message)}}
 // Воришка тоже догружается в фоне: пока его нет, выходит охранник
-let vorOK=false;async function loadVor(){try{const d=await unpack(await getBin('vor.bin?v='+VVER,0,()=>{},false),()=>{});D.V=d.V;vorOK=true}catch(e){console.warn('без Воришки:',e.message)}}
-return{load,get ready(){return!!D},get sup(){return supOK},get vor(){return vorOK},get thief(){return foe===thief},pick(v){foe=v&&vorOK?thief:guard},get fps(){return Math.round(fps)},init(x){X=x;M=x.M},reset(){if(!D)return;st=X.st();hero.reset();hero.last=hero.meta();foe.reset();junk.length=0;blackT=0;fx.length=0;plates.length=0;shake=0},
+let vorOK=false,vorN=0;async function loadVor(){for(;;)try{const d=await unpack(await getBin('vor.bin?v='+VVER,0,n=>{vorN=n}),()=>{});D.V=d.V;vorOK=true;return}catch(e){console.warn('Воришка докачивается:',e.message);await new Promise(r=>setTimeout(r,5000))}}
+return{load,get ready(){return!!D},get sup(){return supOK},get vor(){return vorOK},get vorP(){return Math.min(.97,vorN/9793627)},get thief(){return foe===thief},pick(v){foe=v&&vorOK?thief:guard},get fps(){return Math.round(fps)},init(x){X=x;M=x.M},reset(){if(!D)return;st=X.st();hero.reset();hero.last=hero.meta();foe.reset();junk.length=0;blackT=0;fx.length=0;plates.length=0;shake=0},
   go(m,weak){st=X.st();if(D)hero.go(m,weak)},down(t){foe.nextRam=t+.95},punish(){if(D)foe.strikeNow();else X.hurt(X.st().rep)},away(){foe.leave()},_:{hero,guard,thief,junk,frame,water,splash,fx}}
 })();

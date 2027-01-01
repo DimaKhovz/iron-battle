@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Железо — тестовый бой</title>
+<title>Железо</title>
 <meta name="claude:search" content="Тестовый прототип фитнес-игры: телефон лежит на стопке блоков тренажёра, датчик движения считает повторы тяги, и каждый подъём бьёт противника, а медленное опускание держит щит. Экран боя: герой с молотом против летающего охранника, полосами здоровья, голосовыми подсказками и таблицей повторов после подхода.">
 <style>
 /* VOICE: короткие команды тренера-дрона, ночной подпольный зал
@@ -80,30 +80,65 @@ textarea{width:100%;height:120px;background:#0a0c10;color:var(--mute);border:1px
 .stats div:first-child b small{font-size:.45em;color:#c3ced6;margin-left:4px}.rowl{display:flex;align-items:center;justify-content:space-between;gap:10px}
 #start label>span{flex:none}.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}.seg button{background:transparent;color:var(--ink);border:1px solid var(--line)}.seg button[aria-pressed=true]{background:var(--cyan);color:#0b0d12;border-color:var(--cyan)}
 body:not(.ble) .forBle,body.ble .forPhone{display:none!important}#bleTxt{font-weight:600}#bleTxt.ok{color:var(--green)}#bleTxt.wait{color:var(--gold)}#bleTxt.bad{color:var(--red)}
+/* ---- меню: заставка, выбор места, подготовка к подходу (план 9.30) ---- */
+::selection{background:var(--gold);color:#111}
+#title{position:fixed;inset:0;z-index:1;overflow:hidden;background:#0e1c26}
+#title>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%;transform-origin:50% 22%;animation:push 40s cubic-bezier(.16,1,.3,1) both}
+@keyframes push{from{transform:scale(1)}to{transform:scale(1.12)}}
+#rain{position:absolute;inset:0;width:100%;height:100%}
+#title>.in{position:absolute;inset:auto 0 0;max-width:560px;margin:0 auto;padding:110px 24px calc(env(safe-area-inset-bottom) + 26px)}#title::after{content:'';position:absolute;inset:45% 0 0;background:linear-gradient(#08111800,#081118d9 50%,#081118)}#title>.in{z-index:1}
+#title h1{font-size:clamp(64px,21vw,104px);line-height:.95;text-transform:uppercase;text-shadow:0 6px 30px #000a;margin-bottom:22px}
+#title .row{flex-direction:column;gap:4px}#playBtn{min-height:60px;font:700 24px/1 Oswald,sans-serif;width:100%}
+.txt{background:none;color:var(--ink);text-align:left;font:500 19px/1.2 Oswald,sans-serif;padding:0 4px;min-height:52px;width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.txt small{font:400 14px system-ui,sans-serif;color:#b6c3cd}
+#list{display:grid;gap:8px;margin-top:14px;grid-auto-rows:minmax(132px,calc((100dvh - 190px)/4))}
+.pl{position:relative;overflow:hidden;padding:0;border-radius:10px;background:#16222b;color:var(--ink);text-align:left;min-height:132px}
+.pl img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .6s cubic-bezier(.16,1,.3,1)}
+.pl::after{content:'';position:absolute;inset:30% 0 0;background:linear-gradient(#070d1200,#070d12e6)}
+.pl>span{position:absolute;z-index:1;left:14px;right:14px;bottom:11px;display:grid;gap:5px}
+.pl b{font:700 27px/1 Oswald,sans-serif}.pl small{font:400 14px/1.3 system-ui,sans-serif;color:#d3dde4}
+.pl>i{position:absolute;z-index:1;top:10px;right:10px;font:600 13px/1 system-ui,sans-serif;background:#070d12d9;color:var(--ink);padding:7px 9px;border-radius:7px}.pl>i.nx{background:var(--gold);color:#111}
+@media (hover:hover){.pl:hover img{transform:scale(1.04)}}.pl:focus-visible,.txt:focus-visible,.exo:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}button:active{filter:brightness(.88)}
+.hero{position:relative;height:min(34vh,290px);margin:-10px -16px 0;overflow:hidden}.hero img{width:100%;height:100%;object-fit:cover;display:block}
+.hero::after{content:'';position:absolute;inset:45% 0 0;background:linear-gradient(#0b0d1200,var(--bg))}.hero h2{position:absolute;z-index:1;left:16px;bottom:10px;font-size:38px}
+.exo{display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:12px;width:100%;min-height:58px;padding:8px 4px;background:none;color:var(--ink);text-align:left;border-radius:0;border-bottom:1px solid var(--line)}
+.exo::before{content:'';box-sizing:border-box;width:20px;height:20px;border-radius:50%;border:2px solid #7e8aa0}.exo[aria-checked=true]::before{border:6px solid var(--gold)}
+.exo b{display:block;font:600 17px/1.25 system-ui,sans-serif}.exo small{font:400 14px/1.3 system-ui,sans-serif;color:#a3adbf}
+#start .rowl{padding:10px 4px}.go{position:sticky;bottom:0;z-index:2;margin:8px -16px 0;padding:10px 16px calc(env(safe-area-inset-bottom) + 10px);background:var(--bg)}.go #go{width:100%;min-height:58px;font:700 22px/1 Oswald,sans-serif}.go #go:disabled{background:#39425a;color:#dfe5ee}
+#back{padding:0;width:44px;flex:none}#back svg{display:block;margin:auto}body.s-title #back,body.s-battle #back{display:none}
+body.s-title .vol{background:none;border-color:transparent;backdrop-filter:none}#restC{font:700 17px Oswald,sans-serif;color:var(--cyan);font-variant-numeric:tabular-nums;min-width:0;white-space:nowrap}
+body.s-title #restC,body.s-battle #restC,body.s-end #restC{display:none}.timer{font-variant-numeric:tabular-nums}
+#exSel{display:none}::view-transition-group(shot){animation-duration:.42s;animation-timing-function:cubic-bezier(.16,1,.3,1)}::view-transition-old(root),::view-transition-new(root){animation-duration:.25s}
+@media (prefers-reduced-motion:reduce){#title>img{animation:none}.pl img{transition:none}}
 </style>
 </head>
 <body>
 <div class="wrap">
 <div class="vol" role="group" aria-label="Громкость игры">
+  <button class="ghost" id="back" aria-label="Назад"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <span id="restC" hidden></span>
   <button class="ghost" id="mute" aria-label="Выключить звук игры">🔈</button>
   <input type="range" id="vol" min="0" max="100" step="1" value="50" aria-label="Громкость игры">
   <span id="volTxt">игра 50%</span>
   <button class="ghost" id="lang" aria-label="Язык озвучки" style="font-size:14px;min-width:52px">EN</button>
 </div>
 
-<section id="start">
-  <h1 data-en="Iron: Test Battle">Железо: тестовый бой</h1>
-  <p class="mute" data-en="You against Guard 07 and the Thief, taking turns. Lifting the weight strikes, a slow return holds the shield.">Ты против Охранника 07 и Воришки, они выходят по очереди. Подъём веса бьёт врага, медленное опускание держит щит.</p>
-  <div class="card" id="howFight">
-    <ol>
-      <li class="forPhone" data-en="Put the phone on the &lt;b&gt;top plate&lt;/b&gt; of the stack, screen up. Better strap it with a rubber band or tape so it doesn't slide.">Положи телефон на <b>верхний блок</b> стопки, экраном вверх. Лучше прижми резинкой или скотчем, чтобы не соскользнул.</li>
-      <li class="forBle" data-en="Fix the sensor on the &lt;b&gt;metal that moves with the weight&lt;/b&gt;: the plates, the bar or a dumbbell. Put the phone where you can see it.">Закрепи датчик на <b>металле, который едет вместе с весом</b>: на блоке, грифе или гантели. Телефон поставь так, чтобы видеть экран.</li>
-      <li data-en="Turn the sound on: cues are spoken, you don't need to look at the screen. Game volume is the slider at the top: you can make it very quiet so the game plays under your music.">Включи звук: подсказки будут голосом, на экран можно не смотреть. Громкость игры — ползунок вверху экрана: можно сделать совсем тихо, чтобы игра шла под твою музыку.</li>
-      <li class="forBle" data-en="Tap &quot;Fight&quot; and &lt;b&gt;don't touch&lt;/b&gt; the weight until the signal. If the line on the graph drifts off the edge, tap &quot;Recalibrate&quot;.">Нажми «В бой» и <b>не трогай</b> вес, пока не прозвучит сигнал. Если линия на графике уползла за край, нажми «Перекалибровать».</li>
-      <li class="forPhone" data-en="Tap &quot;Fight&quot;: you have 5 seconds to place the phone, then &lt;b&gt;don't touch&lt;/b&gt; the machine until the signal (1–2 seconds, sensor setup). If the line on the graph drifts off the edge, tap &quot;Recalibrate&quot;.">Нажми «В бой»: у тебя 5 секунд положить телефон, потом <b>не трогай</b> тренажёр, пока не прозвучит сигнал (1–2 секунды, настройка датчика). Если линия на графике уползла за край — нажми «Перекалибровать».</li>
-      <li data-en="The first rep only winds up the hammer: the game learns your range. After that, plates up is a strike. Let it back &lt;b&gt;under control, about 1.5–2 seconds&lt;/b&gt;: that's the shield, the enemy hits it and tires out. When the shield timer turns &lt;b&gt;green&lt;/b&gt; and a high beep sounds, the shield held and you can lower all the way.">Первый повтор — только замах: игра узнаёт твой путь. Дальше блоки вверх — удар. Отпускай <b>под контролем, около 1,5–2 секунд</b> — щит, враг бьёт в него и выдыхается. Когда таймер щита стал <b>зелёным</b> и прозвучал высокий сигнал — щит выдержал, можно опускать до конца.</li>
-    </ol>
+<section id="title">
+  <img src="menu/title.avif" alt="" fetchpriority="high"><canvas id="rain" aria-hidden="true"></canvas>
+  <div class="in"><h1 data-en="Iron">Железо</h1>
+    <div class="row"><button id="playBtn" data-en="Single player">Одиночная игра</button>
+    <button class="txt" id="srcBtn"><span data-en="Sensor">Датчик</span><small id="srcNow"></small></button>
+    <button class="txt" id="optBtn" data-en="Settings">Настройки</button></div>
   </div>
+</section>
+
+<section id="places" hidden>
+  <h2 data-en="Where to?">Куда идём?</h2>
+  <div id="list"></div>
+</section>
+
+<section id="srcS" hidden>
+  <h2 data-en="Sensor">Датчик</h2>
   <div class="card" id="srcCard">
     <span data-en="What tracks the movement">Чем отслеживать движение</span>
     <div class="seg" role="group"><button type="button" data-src="phone" data-en="Phone">Телефон</button><button type="button" data-src="ble" data-en="Sensor">Датчик</button></div>
@@ -113,25 +148,47 @@ body:not(.ble) .forBle,body.ble .forPhone{display:none!important}#bleTxt{font-we
     </div>
   </div>
   <div class="card">
-    <label><span data-en="Exercise">Упражнение</span>
-      <select id="ex"><option value="face" data-en="face pull">лицевая тяга</option><option value="tri" data-en="triceps pushdown">трицепс на блоке</option><option value="delt" data-en="side delt raise (cable)">средняя дельта на блоке</option><option value="lat" data-en="lat pulldown">тяга верхнего блока</option><option value="pull" data-en="pull-ups: climb to the roof">подтягивания: подъём на крышу</option><option value="dead" data-en="deadlift: save the thief">становая тяга: спасти Воришку</option></select>
-    </label>
     <label><span id="placeLbl" data-en="Phone position">Где телефон</span>
       <select id="place"><option value="stack" data-en="on the plates">на блоках</option><option value="arm" data-en="on arm / forearm">на руке / предплечье</option></select>
     </label>
-    <div class="rowl"><span data-en="Goal for this set, reps">Цель на подход, повторов</span>
-      <span class="stp"><button type="button" class="ghost" data-goal="-1" aria-label="−1">−</button><b class="goalV" aria-live="polite">12</b><button type="button" class="ghost" data-goal="1" aria-label="+1">+</button></span>
-    </div>
+  </div>
+</section>
+
+<section id="opts" hidden>
+  <h2 data-en="Settings">Настройки</h2>
+  <div class="card">
     <label><span data-en="Voice">Голос</span> <select id="voice"><option value="1" data-en="on">включён</option><option value="0" data-en="off">выключен</option></select></label>
     <label><span data-en="Count reps out loud">Считать повторы вслух</span> <input type="checkbox" role="switch" id="count" class="sw"></label>
     <label><span data-en="Strike releases at, % of the lift">Удар срывается на, % пути</span> <select id="rel"><option>75</option><option>80</option><option selected>85</option><option>90</option></select></label>
   </div>
-  <p class="card mute" id="pullTip" hidden><span class="forBle" data-en="Climb: fix the sensor on your belt so it doesn't dangle. Tap &quot;Climb&quot;, hang on the bar with straight arms and stay still until the signal. Each pull-up is two rungs up. Lower yourself slowly: if you drop, he drops too.">Подъём: закрепи датчик на поясе, чтобы не болтался. Нажми «Лезть», повисни на прямых руках и не двигайся до сигнала. Одно подтягивание — две ступеньки вверх. Опускайся медленно: сорвёшься ты — сорвётся и он.</span><span class="forPhone" data-en="Climb: tuck the phone tightly into your belt, screen facing out. Tap &quot;Climb&quot;, hang on the bar with straight arms and stay still until the signal. Each pull-up is two rungs up. Lower yourself slowly: if you drop, he drops too.">Подъём: заткни телефон плотно за пояс, экраном наружу. Нажми «Лезть», повисни на прямых руках и не двигайся до сигнала. Одно подтягивание — две ступеньки вверх. Опускайся медленно: сорвёшься ты — сорвётся и он.</span></p>
-  <p class="card mute" id="deadTip" hidden data-en="Rescue: put the sensor on the bar or a dumbbell, on metal that moves with the weight. Tap &quot;Lift&quot; and keep the weight still until the signal. Each rep lifts the car and moves it a little aside. Lower it slowly: he is under it. On the last rep just lift, the rest plays by itself.">Спасение: датчик на гриф или гантель, на металл, который едет вместе с весом. Нажми «Поднять» и не двигай вес до сигнала. Каждый повтор поднимает машину и сдвигает её немного вбок. Опускай медленно: под ней Воришка. В последнем повторе просто подними, дальше всё произойдёт само.</p>
-  <p id="startErr" class="err"></p>
-  <div class="row"><button id="go" data-en="Fight">В бой</button></div>
-  <div class="row" style="margin-top:10px"><button class="ghost" id="demo" data-en="Watch a full set without the sensor">Показать подход без датчика</button></div>
-  <p class="mute" style="font-size:14px" data-en="You win exactly on your goal rep. Set the goal so that the last reps are hard.">Победа наступает ровно на повторе, который ты поставил целью. Ставь цель так, чтобы последние повторы были тяжёлыми.</p>
+</section>
+
+<section id="start" hidden>
+  <div class="hero"><img id="shot" alt=""><h2 id="plName"></h2></div>
+<select id="ex" hidden aria-hidden="true"><option value="face" data-en="face pull">лицевая тяга</option><option value="tri" data-en="triceps pushdown">трицепс на блоке</option><option value="delt" data-en="side delt raise (cable)">средняя дельта на блоке</option><option value="lat" data-en="lat pulldown">тяга верхнего блока</option><option value="pull" data-en="pull-ups: climb to the roof">подтягивания: подъём на крышу</option><option value="dead" data-en="deadlift">становая тяга</option><option value="rdl" data-en="Romanian deadlift">румынская тяга</option></select>
+  <div id="exos" role="radiogroup" aria-label="Упражнение"></div>
+    <div class="rowl"><span data-en="Goal for this set, reps">Цель на подход, повторов</span>
+      <span class="stp"><button type="button" class="ghost" data-goal="-1" aria-label="−1">−</button><b class="goalV" aria-live="polite">12</b><button type="button" class="ghost" data-goal="1" aria-label="+1">+</button></span>
+    </div>
+  <button class="txt" id="srcBtn2"><span data-en="Sensor">Датчик</span><small id="srcNow2"></small></button>
+  <details><summary data-en="How to play here">Как здесь играть</summary>
+  <div id="howFight">
+    <ol>
+      <li class="forPhone" data-en="Put the phone on the &lt;b&gt;top plate&lt;/b&gt; of the stack, screen up. Better strap it with a rubber band or tape so it doesn't slide.">Положи телефон на <b>верхний блок</b> стопки, экраном вверх. Лучше прижми резинкой или скотчем, чтобы не соскользнул.</li>
+      <li class="forBle" data-en="Fix the sensor on the &lt;b&gt;metal that moves with the weight&lt;/b&gt;: the plates, the bar or a dumbbell. Put the phone where you can see it.">Закрепи датчик на <b>металле, который едет вместе с весом</b>: на блоке, грифе или гантели. Телефон поставь так, чтобы видеть экран.</li>
+      <li data-en="Turn the sound on: cues are spoken, you don't need to look at the screen. Game volume is the slider at the top: you can make it very quiet so the game plays under your music.">Включи звук: подсказки будут голосом, на экран можно не смотреть. Громкость игры — ползунок вверху экрана: можно сделать совсем тихо, чтобы игра шла под твою музыку.</li>
+      <li class="forBle" data-en="Tap &quot;Fight&quot; and &lt;b&gt;don't touch&lt;/b&gt; the weight until the signal. If the line on the graph drifts off the edge, tap &quot;Recalibrate&quot;.">Нажми «В бой» и <b>не трогай</b> вес, пока не прозвучит сигнал. Если линия на графике уползла за край, нажми «Перекалибровать».</li>
+      <li class="forPhone" data-en="Tap &quot;Fight&quot;: you have 5 seconds to place the phone, then &lt;b&gt;don't touch&lt;/b&gt; the machine until the signal (1–2 seconds, sensor setup). If the line on the graph drifts off the edge, tap &quot;Recalibrate&quot;.">Нажми «В бой»: у тебя 5 секунд положить телефон, потом <b>не трогай</b> тренажёр, пока не прозвучит сигнал (1–2 секунды, настройка датчика). Если линия на графике уползла за край — нажми «Перекалибровать».</li>
+      <li data-en="The first rep only winds up the hammer: the game learns your range. After that, plates up is a strike. Let it back &lt;b&gt;under control, about 1.5–2 seconds&lt;/b&gt;: that's the shield, the enemy hits it and tires out. When the shield timer turns &lt;b&gt;green&lt;/b&gt; and a high beep sounds, the shield held and you can lower all the way.">Первый повтор — только замах: игра узнаёт твой путь. Дальше блоки вверх — удар. Отпускай <b>под контролем, около 1,5–2 секунд</b> — щит, враг бьёт в него и выдыхается. Когда таймер щита стал <b>зелёным</b> и прозвучал высокий сигнал — щит выдержал, можно опускать до конца.</li>
+    </ol>
+  </div>
+  <p class="mute" id="pullTip" hidden><span class="forBle" data-en="Climb: fix the sensor on your belt so it doesn't dangle. Tap &quot;Climb&quot;, hang on the bar with straight arms and stay still until the signal. Each pull-up is two rungs up. Lower yourself slowly: if you drop, he drops too.">Подъём: закрепи датчик на поясе, чтобы не болтался. Нажми «Лезть», повисни на прямых руках и не двигайся до сигнала. Одно подтягивание — две ступеньки вверх. Опускайся медленно: сорвёшься ты — сорвётся и он.</span><span class="forPhone" data-en="Climb: tuck the phone tightly into your belt, screen facing out. Tap &quot;Climb&quot;, hang on the bar with straight arms and stay still until the signal. Each pull-up is two rungs up. Lower yourself slowly: if you drop, he drops too.">Подъём: заткни телефон плотно за пояс, экраном наружу. Нажми «Лезть», повисни на прямых руках и не двигайся до сигнала. Одно подтягивание — две ступеньки вверх. Опускайся медленно: сорвёшься ты — сорвётся и он.</span></p>
+  <p class="mute" id="deadTip" hidden data-en="Rescue: put the sensor on the bar or a dumbbell, on metal that moves with the weight. Tap &quot;Lift&quot; and keep the weight still until the signal. Each rep lifts the car and moves it a little aside. Lower it slowly: he is under it. On the last rep just lift, the rest plays by itself.">Спасение: датчик на гриф или гантель, на металл, который едет вместе с весом. Нажми «Поднять» и не двигай вес до сигнала. Каждый повтор поднимает машину и сдвигает её немного вбок. Опускай медленно: под ней Воришка. В последнем повторе просто подними, дальше всё произойдёт само.</p>
+  <p class="mute" id="rdlTip" hidden data-en="Rescue, starting from the top: put the sensor on a dumbbell or the bar. Tap &quot;Lift&quot;, take the weight, stand up straight and stay still until the signal. Then lower the weight slowly along your legs: this first way down is only a warm-up. Each time you straighten up, the car goes up: that's a rep. You can rest standing. The set ends when you stand up on the last rep.">Спасение, старт сверху: датчик на гантель или гриф. Нажми «Поднять», возьми вес, выпрямись и замри до сигнала. Потом медленно опускай вес вдоль ног: это первое опускание подготовительное. Каждый раз, когда выпрямляешься, машина поднимается: это повтор. Отдыхать можно стоя. Подход заканчивается, когда ты выпрямился на последнем повторе.</p>
+  <p class="mute" data-en="You win exactly on your goal rep. Set the goal so that the last reps are hard.">Победа наступает ровно на повторе, который ты поставил целью. Ставь цель так, чтобы последние повторы были тяжёлыми.</p>
+  </details>
+  <div class="row" style="margin-top:6px"><button class="ghost" id="demo" data-en="Watch a full set without the sensor">Показать подход без датчика</button></div>
+  <div class="go"><p id="startErr" class="err" role="status"></p><button id="go" data-en="Fight">В бой</button></div>
 </section>
 
 <section id="battle" hidden>
@@ -179,17 +236,20 @@ body:not(.ble) .forBle,body.ble .forPhone{display:none!important}#bleTxt{font-we
     <div class="rowl"><span data-en="Goal for the next set">Цель следующего подхода</span><span class="stp"><button type="button" class="ghost" data-goal="-1" aria-label="−1">−</button><b class="goalV">12</b><button type="button" class="ghost" data-goal="1" aria-label="+1">+</button></span></div>
     <div class="sm mute" id="lastV"></div>
   </div>
-  <div class="card scroll"><table id="tbl"></table></div>
-  <div class="row"><button id="again" data-en="Next battle">Следующий бой</button><button class="ghost" id="copy" data-en="Copy log">Скопировать лог</button></div>
+  <div class="row" style="flex-direction:column"><button id="again" data-en="Next battle">Следующий бой</button><button class="ghost" id="other" data-en="Choose another place or exercise">Выбрать другое место или упражнение</button></div>
+  <details><summary data-en="Set details and log">Подробности подхода и лог</summary>
+  <div class="scroll"><table id="tbl"></table></div>
+  <div class="row" style="margin-top:10px"><button class="ghost" id="copy" data-en="Copy log">Скопировать лог</button></div>
   <div class="row forBle" style="margin-top:10px"><button class="ghost" id="saveRec" data-en="Save sensor recording to a file">Сохранить запись датчика в файл</button></div>
   <p class="mute" style="font-size:14px" data-en="The log is the raw data of the set. Send it to the chat and we'll tune the accuracy with it.">Лог — сырые данные подхода. Пришли его в чат, по нему настроим точность.</p>
-  <textarea id="logBox" readonly></textarea>
+  <textarea id="logBox" readonly aria-label="Лог"></textarea>
+  </details>
 </section>
 
 </div>
 <script src="sensor.js?v=dd4351ed"></script>
-<script src="load.js?v=73c66ed4"></script>
-<script src="fight.js?v=1fc27a6b"></script>
+<script src="load.js?v=4f011d01"></script>
+<script src="fight.js?v=f33dabf4"></script>
 <script src="car.js?v=802bf4d7"></script>
 <script src="climb.js?v=592b890a"></script>
 <script>
@@ -198,13 +258,15 @@ const BATTLE=window.Fight;let Fight=BATTLE; // Fight — текущая сцен
 const $=s=>document.querySelector(s);
 const S={place:'stack',ex:'face',target:12,voice:true,rel:.85};
 const T_UP=0.12,T_DN=0.06,QUIET=0.15;
-const ECC_OK=1.5,DROP=.36,LEAD=.2,REF={face:.36,tri:.42,delt:.5,lat:.45,pull:.45,dead:.5}; // щит: хорошо от 1,5 с; пробит, если вес пролетел вниз от 10% до 75% пути быстрее 0,36 с (весь путь быстрее ~0,8 с); LEAD — за сколько до верха срывать удар, с; REF — путь веса, м, до первого повтора
+const ECC_OK=1.5,DROP=.36,LEAD=.2,REF={face:.36,tri:.42,delt:.5,lat:.45,pull:.45,dead:.5,rdl:.5}; // щит: хорошо от 1,5 с; пробит, если вес пролетел вниз от 10% до 75% пути быстрее 0,36 с (весь путь быстрее ~0,8 с); LEAD — за сколько до верха срывать удар, с; REF — путь веса, м, до первого повтора
 let st=null,ac=null,wake=null,gotMotion=false,lastSay=0,restIv=null,simQ=[],simIv=null;
 const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),span=q=>{let a=1e9,b=-1e9,s=0;for(const [,x] of q){a=Math.min(a,x);b=Math.max(b,x);s+=x}return[b-a,s/q.length]};
 const M={bias:0,cal:[],mode:'none',calT0:0,still:[],v:0,pos:0,quiet:0,avf:0,lastT:0,sim:false,recal:0};
 const PREP=5,PREP_PULL=9,STILL=0.4,CAL_WIN=1.4,CAL_MAX=12; // 5 с положить телефон; покой = размах ускорения < 0,4 м/с² за 1,4 с; не дольше 12 с
 let cdIv=null;
 
+// упражнения, где стартуют стоя и первое движение вниз (план 9.29). Повтор всё равно подъём: датчик не переворачиваем
+const PREP_TOP=12,TOP_REST=25,fromTop=()=>S.ex==='rdl',isCar=()=>S.ex==='dead'||S.ex==='rdl';
 /* ---- звук: файлы из audio/game, общий регулятор громкости игры ---- */
 const SND={hammer_hit:8,hammer_heavy:4,hammer_crit:4,hammer_glance:4,hammer_grind:4,shield_block:8,shield_bounce:4,player_hit:4,player_hit_heavy:4,done_hurt:4,hit_ringing:4,heartbeat:4,player_down:4,enemy_exhausted:4,enemy_stagger:4,storm_swell:4,enemy_fall:4,enemy_retreat:4,rest_end:4,
   vor_shield:4,vor_body:3,vor_ground:4,vor_burst:4,vor_rummage:4,vor_ouch:4,vor_scared:4,vor_giggle:4,vor_jump:2,vor_slam:4,vor_runwin:1,vor_runfog:1};
@@ -231,7 +293,7 @@ function initAudio(){
   sfxBus.connect(duckEQ).connect(master);voxBus=ac.createGain();voxBus.gain.value=1.2;voxBus.connect(master);
   for(const L of ['en','ru'])for(const n of VOX){const k='vox_'+L+'_'+n;BUF[k]=[];for(let i=1;i<=(VOXN[n]||1);i++)fetch('audio/vox/spark_'+(L==='ru'?'ru_':'')+n+'_0'+i+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>ac.decodeAudioData(b)).then(d=>{d.vi=i-1;BUF[k].push(d)}).catch(()=>{})}
   if(COUNT)loadCount();
-  loadSnd(SND);if(S.ex==='pull')loadSnd(SNDC);if(S.ex==='dead')loadSnd(SNDK);
+  loadSnd(SND);if(S.ex==='pull')loadSnd(SNDC);if(isCar())loadSnd(SNDK);
 }
 function loadSnd(list){
   for(const [n,c] of Object.entries(list)){if(BUF[n])continue;BUF[n]=[];for(let i=1;i<=c;i++)
@@ -286,11 +348,12 @@ const sfx={
 function say(t,force){$('#callout').textContent=t} // голос телефона отключён (22.12): говорит только Спарк записанными фразами
 const PH={'ТЯНИ':'PULL','ТЯНИ!':'PULL!','КРЫША!':'THE ROOF!','ПОДНИМАЙ!':'LIFT!','СВОБОДЕН!':'FREE!','ПОВИСНИ И ЗАМРИ':'HANG STILL','НЕ ДВИГАЙСЯ':'DON\'T MOVE','ГОТОВЬСЯ':'GET READY','УДАР!':'STRIKE!','ЗАМАХ':'WIND UP','ОПУСКАЙ':'LOWER','ЩИТ':'SHIELD','ДЕРЖИ':'HOLD','ПОБЕДА':'VICTORY','ПОЛОЖИ ТЕЛЕФОН':'PLACE PHONE','НЕ ДВИГАЙ':'DON\'T MOVE','НЕТ ДАТЧИКА':'NO SENSOR','НЕТ СВЯЗИ':'NO LINK','ПРИГОТОВЬСЯ':'GET READY'};
 function setPhase(txt,cls){const p=$('#phase');if(Fight.car)txt=txt.replace(/^(УДАР!|ЗАМАХ|ТЯНИ$)/,'ПОДНИМАЙ!').replace(/^ЩИТ/,'ОПУСКАЙ').replace(/^ПОБЕДА/,'СВОБОДЕН!').replace(/^ПОЛОЖИ ТЕЛЕФОН/,'ГОТОВЬСЯ');else if(Fight.climb)txt=txt.replace(/^(УДАР!|ЗАМАХ)/,'ТЯНИ!').replace(/^ЩИТ/,'ОПУСКАЙ').replace(/^ПОБЕДА/,'КРЫША!').replace(/^ПОЛОЖИ ТЕЛЕФОН/,'ПОВИСНИ И ЗАМРИ').replace(/^НЕ ДВИГАЙ$/,'НЕ ДВИГАЙСЯ');if(LANG!=='ru')txt=txt.replace(/^[А-ЯЁ! ]+?(?=( [0-9]|$))/,m=>PH[m]||m);p.textContent=txt;p.className='phase '+cls}
-function show(id){for(const s of ['start','battle','end'])$('#'+s).hidden=s!==id}
+let SCR='title';const SCRS=['title','places','srcS','opts','start','battle','end'];
+function show(id){SCR=id;for(const s of SCRS)$('#'+s).hidden=s!==id;document.body.className=document.body.className.replace(/\bs-\w+/g,'').trim()+' s-'+id;window.scrollTo&&window.scrollTo(0,0);guardBack()}
 const r2=x=>Math.round(x*100)/100;
 
 // враги выходят по очереди: сначала охранник, потом Воришка, потом снова охранник (Дима, 24.12)
-let turn=location.hash==='#vor'; // #vor в адресе — для проверки: сразу Воришка
+let PLACE=location.hash==='#vor'?'thief':'guard',turn=PLACE==='thief'; // #vor в адресе — для проверки: сразу Воришка
 function newBattle(){
   Fight.pick(turn);const who=$('#foeName'),nm=Fight.car?['Воришка под машиной','Thief under the car']:Fight.climb?['Подъём на крышу','Climb to the roof']:Fight.thief?['Воришка','The Thief']:['Охранник 07','Guard 07'];who.dataset.ru=nm[0];who.dataset.en=nm[1];who.textContent=L(...nm);$('#battle').classList.toggle('climb',!!Fight.climb);$('#battle').classList.toggle('car',!!Fight.car);$('#battle').classList.remove('film');
   const hp=S.target*12;simQ.length=0;$('#battle').classList.remove('fly');
@@ -338,8 +401,9 @@ function finishCal(b,timeout){
   const w=span(q)[0]; // шум самого телефона в покое: по нему отличаем паузу от медленного движения
   Object.assign(M,{win:[],hold:false,resT:0,bias:b,mode:'run',v:0,pos:0,avf:0,quiet:0,still:q,sf:b,sT:0,odd:0,nf:timeout?.2:cl(w*1.7,.07,.2),q:cl(w*.7,QUIET,.4),q2:cl(w*.6,.04,.4)});kfInit(timeout?.08:Math.max(.004,w*.08));
   if(st){st.phase='rest';st.cur=null;st.lastRep=performance.now()/1000;st.cal=st.cal||[];st.cal.push({t:r2(performance.now()/1000-st.t0),bias:r2(b),timeout})}
-  beep(880,.15,'sine',.35);setPhase('ТЯНИ','ph-rest');
+  beep(880,.15,'sine',.35);if(fromTop()&&st)atTop(performance.now()/1000);else setPhase('ТЯНИ','ph-rest');
   if(timeout)say(S.src==='ble'?L('Датчик не замер, начинаю так. Он сам подстроится, когда вес постоит.','Sensor never settled, starting anyway. It will adjust once the weight rests.'):L('Телефон не замер, начинаю так. Он сам подстроится, когда стопка постоит.','Phone never settled, starting anyway. It will adjust once the stack rests.'),true);
+  else if(fromTop())$('#callout').textContent=L('Опускай медленно, потом выпрямляйся.','Lower it slowly, then stand up.');
   else if(M.recal)say(L('Готово. Тяни!','Ready. Pull!'),true);else $('#callout').textContent=''; // старт без слов: сигнал готовности — звук
 }
 /* ---- самоисправление: ноль датчика правим только в покое и понемногу ---- */
@@ -353,7 +417,8 @@ function autoBias(av,t){
   M.flat=t-(M.flatT||0)<.1?M.flat+t-M.flatT:0;M.flatT=t;
   // медленный ровный подъём у отказа (30.12): толчок и спад уже были, теперь вес едет ровно или мягко тормозит у верха. Это не сбой, пока вес не уехал дальше обычного пути. Только внутри подхода: после смены руки телефон мог сдвинуться
   if(st.phase==='up'&&st.cur.sure&&st.reps>=1&&st.cur.tUp-st.lastRep<6&&(m-M.bias)*sgn()<0.05&&(m-M.bias)*sgn()>-0.2&&prog()<1.15&&M.flat<6){if(M.flat>.6)st.cur.glide=true;return}
-  if(st.phase!=='rest'&&M.flat>(st.phase==='up'?1.2:2.2)&&(st.phase==='up'||Math.abs(m-M.bias)>.05)){M.bias=m;M.v=0;kfInit(.03);if(st.phase!=='top'){abortRep();M.bot=false;M.pos=0}return}
+  if(st.phase!=='rest'&&M.flat>(st.phase==='up'?1.2:fromTop()?3.5:2.2)&&(st.phase==='up'||Math.abs(m-M.bias)>.05)){M.bias=m;M.v=0;kfInit(.03);if(fromTop()&&st.phase==='up'&&prog()>.6)return; // выпрямился и отдыхает: повтор не бросаем, это верхняя точка
+    if(st.phase!=='top'){abortRep();M.bot=false;M.pos=0}return}
   if(st.phase!=='rest'){M.steady=st.phase==='up'?Math.abs(M.v)<.05:true;return}
   const d=m-M.bias;if(Math.abs(d)>.05){M.odd=M.odd||t;if(t-M.odd<2.5)return}else M.odd=0; // большая разница = хвост движения, верим после 2,5 с тишины
   M.steady=true;if(M.odd){M.bias+=d*.05;M.v=0}else kfSee(1,0,.04);
@@ -378,12 +443,13 @@ function checkSure(c,A){if(c.sure)return;c.aS+=(A-c.aS)*.15;c.aPk=Math.max(c.aPk
 function sure(c){if(c.sure)return;c.sure=true;Fight.go(c.first?'warm':'up');setPhase(c.first?'ЗАМАХ':'УДАР!','ph-up')}
 const seen=new WeakMap(),view=()=>{if(!st)return st;let v=seen.get(st);if(!v)seen.set(st,v=new Proxy(st,{get:(o,k)=>{const x=o[k];return (k==='phase'||k==='cur')&&o.cur&&o.cur.sure===false?k==='phase'?'rest':null:x}}));return v}; // то, что видит сцена
 // остановился ниже 55% обычного пути: герой замирает, повтор не засчитан. Обычный путь — второй по величине из последних восьми:
+// со стартом сверху путь меряется с нарастающей погрешностью: сравниваем со средним и с первым повтором (01.01);
 // один неверно измеренный повтор (сбитый ноль в начале) не должен превращать все следующие в «половинки»
-const PART=.55,halfOf=a=>{const L=st.amps.slice(-8).sort((x,y)=>y-x);return a<PART*(L.length>1?L[1]:Math.min(L[0]||0,REF[S.ex]))};
+const PART=.55,halfOf=a=>{const L=st.amps.slice(-8).sort((x,y)=>y-x);return a<PART*(fromTop()?Math.min(L[L.length>>1]||0,1.3*(st.amp1||9)):L.length>1?L[1]:Math.min(L[0]||0,REF[S.ex]))};
 /* ---- спасение от сбитого нуля (26.12): вес не может уехать дальше своего обычного пути. Уехал — значит, телефон сдвинулся и ноль неверный.
    Берём последние секунды движения и ищем такой ноль, при котором вес всё это время ходил по самому короткому пути туда-обратно ---- */
 const sgn=()=>S.place==='arm'?-1:1;
-function lostZero(t){if(!st.reps)return false;
+function lostZero(t){if(!st.reps)return !!(st.cur&&st.cur.pre&&Math.abs(M.pos-st.cur.p0-st.cur.amp)>1.2); // старт сверху: ноль настроился криво (дёрнулась рука), вес «уехал» дальше метра
   const r=st.reps?st.maxAmp||st.ref:.75,c=st.cur;
   // сразу после повтора низ ещё не отмечен: медленное опускание накопило погрешность, это не сбой. Раньше спасение срабатывало тут и съедало следующий подъём (бицепс, 27.12)
   if(st.phase==='rest')return !M.odd&&!(M.bot&&t-M.botT<1.2)&&(M.pos<-.7*r||M.pos>1.2*r);
@@ -405,14 +471,14 @@ let prepTxt;
 function calibrate(prep){
   clearInterval(cdIv);M.mode='count';M.cal=[];M.calT0=0;M.still=[];
   let n=prep;
-  setPhase(S.src==='ble'&&!Fight.climb?'ПРИГОТОВЬСЯ':'ПОЛОЖИ ТЕЛЕФОН','ph-rest');if(Fight.car)prepTxt=['Датчик на вес, вес на полу, не трогай… ','Sensor on the weight, weight on the floor, hands off… '];else if(S.src==='ble')prepTxt=Fight.climb?['Датчик на поясе, повисни на прямых руках… ','Sensor on your belt, hang with straight arms… ']:['Датчик на вес и убери руку… ','Sensor on the weight, hands off… '];else if(Fight.climb)prepTxt=['Телефон за пояс, повисни на прямых руках… ','Phone in your belt, hang with straight arms… '];else prepTxt=['Клади телефон ровно и убери руку… ','Lay the phone flat and take your hand away… '];
-  if(M.recal)say(S.src==='ble'?L('Датчик снова настраивается. Поставь вес.','Sensor is recalibrating. Put the weight down.'):L('Поправь телефон. '+prep+' секунды.','Adjust the phone. '+prep+' seconds.'),true);else line('calib',3,L('Загружаюсь… замри, не тряси меня секунду.','Booting up… freeze. Don\'t shake me for a sec.'),0,true);
+  setPhase(S.src==='ble'&&!Fight.climb?'ПРИГОТОВЬСЯ':'ПОЛОЖИ ТЕЛЕФОН','ph-rest');if(fromTop())prepTxt=['Возьми вес, выпрямись и замри… ','Take the weight, stand up straight and freeze… '];else if(Fight.car)prepTxt=['Датчик на вес, вес на полу, не трогай… ','Sensor on the weight, weight on the floor, hands off… '];else if(S.src==='ble')prepTxt=Fight.climb?['Датчик на поясе, повисни на прямых руках… ','Sensor on your belt, hang with straight arms… ']:['Датчик на вес и убери руку… ','Sensor on the weight, hands off… '];else if(Fight.climb)prepTxt=['Телефон за пояс, повисни на прямых руках… ','Phone in your belt, hang with straight arms… '];else prepTxt=['Клади телефон ровно и убери руку… ','Lay the phone flat and take your hand away… '];
+  if(M.recal&&fromTop())say(L('Выпрямись и замри с весом. Датчик настраивается.','Stand up straight with the weight and freeze. The sensor is recalibrating.'),true);else if(M.recal)say(S.src==='ble'?L('Датчик снова настраивается. Поставь вес.','Sensor is recalibrating. Put the weight down.'):L('Поправь телефон. '+prep+' секунды.','Adjust the phone. '+prep+' seconds.'),true);else line('calib',3,L('Загружаюсь… замри, не тряси меня секунду.','Booting up… freeze. Don\'t shake me for a sec.'),0,true);
   const tick=()=>{
     if(n>0){$('#callout').textContent=L(...prepTxt)+n;n--;return}
     clearInterval(cdIv);
     if(!gotMotion&&S.src==='ble'){M.mode='none';setPhase('НЕТ ДАТЧИКА','ph-rest');$('#callout').textContent=L('От датчика нет данных. Закончи подход, выключи и включи датчик и подключи снова.','No data from the sensor. End the set, switch the sensor off and on, and connect again.');return}
     if(!gotMotion){M.mode='none';$('#callout').textContent=L('Датчик движения недоступен в этом браузере. Открой страницу в Chrome по https-ссылке (и разреши «Датчики движения» в настройках сайта). Пока можно проверить симуляцией ниже.','Motion sensor is not available in this browser. Open the page in Chrome via the https link (and allow "Motion sensors" in site settings). Meanwhile you can test with the simulation below.');$('#simBox').open=true;setPhase('НЕТ ДАТЧИКА','ph-rest');return}
-    M.mode='cal';setPhase('НЕ ДВИГАЙ','ph-rest');$('#callout').textContent=Fight.car?L('Не трогай вес…','Don\'t touch the weight…'):Fight.climb?L('Виси спокойно…','Just hang…'):L('Не трогай тренажёр…','Don\'t touch the machine…');
+    M.mode='cal';setPhase('НЕ ДВИГАЙ','ph-rest');$('#callout').textContent=fromTop()?L('Стой ровно, вес неподвижно…','Stand still, keep the weight still…'):Fight.car?L('Не трогай вес…','Don\'t touch the weight…'):Fight.climb?L('Виси спокойно…','Just hang…'):L('Не трогай тренажёр…','Don\'t touch the machine…');
   };
   tick();cdIv=setInterval(tick,1000);
 }
@@ -433,6 +499,8 @@ function feed(av,dt,t){
   if(lostZero(t))rescue(t);
   machine(t);
 }
+// настроились стоя: считаем, что вес уже наверху и следующим движением пойдёт вниз. Это опускание отслеживаем как обычное, но не засчитываем
+function atTop(t){const a=st.ref;st.phase='top';st.cur={pre:true,first:true,skip:true,tRel:t,tUp:t,tTop:t,p0:M.pos-a,pMax:M.pos,amp:a,con:0,peak:0,hits:0};setPhase('ОПУСКАЙ','ph-down')}
 function machine(t){
   const v=M.v,c=st.cur;
   switch(st.phase){
@@ -453,15 +521,16 @@ function machine(t){
       break}
     case 'top':
       c.pMax=Math.max(c.pMax,M.pos);if(v>=0)c.tLastPos=t;
-      if(v>T_UP){st.phase='up';if(c.part){c.part=false;c.tUp=t}}
-      else if(v<-T_DN){c.tDown=Math.max(c.tTop,c.tLastPos||t);c.posTop=M.pos;st.phase='down';if(!c.first){Fight.go('ret');if(!c.part)Fight.down(c.tDown)}setPhase(c.first||c.part?'ОПУСКАЙ':'ЩИТ','ph-down')}
+      if(v>T_UP&&!c.pre){st.phase='up';if(c.part){c.part=false;c.tUp=t}} // до первого опускания движение вверх ничего не значит
+      else if(v<-T_DN){c.tDown=Math.max(c.tTop,c.tLastPos||t);c.posTop=M.pos;st.phase='down';if(fromTop())M.flat=0;if(!c.first){Fight.go('ret');if(!c.part)Fight.down(c.tDown)}setPhase(c.first||c.part?'ОПУСКАЙ':'ЩИТ','ph-down')}
+      else if(fromTop()){if(!c.pre&&t-c.tTop>TOP_REST)endSet('left')} // стоя с весом можно отдохнуть, повтор уже засчитан
       else if(t-c.tTop>(c.part?20:8))abortRep();
       break;
     case 'down':{
       const el=t-c.tDown;
-      if(el>9){abortRep();break}
       const q=(c.posTop-M.pos)/pathOf(c);
-      if(!c.ok&&el>=ECC_OK&&!c.skip){c.ok=true;beep(990,.12,'sine',.35)}
+      if(el>9){if(fromTop()&&q<.3){c.tTop=t;M.v=0;st.phase='top'}else abortRep();break} // чуть качнул вес и стоит: он всё ещё наверху
+      if(!c.ok&&el>=ECC_OK&&!c.skip){c.ok=true;beep(990,.12,'sine',.35);for(;c.owe>0;c.owe--)tire()}
       setPhase((c.first||c.part?'ОПУСКАЙ ':'ЩИТ ')+el.toFixed(1),c.ok?'ph-ok':'ph-down');
       // вес брошен: почти весь путь вниз пролетел слишком быстро. Наказание сразу, а не на следующем подъёме
       if(!c.q10&&q>=.1)c.q10=t;
@@ -477,7 +546,7 @@ function machine(t){
 // сколько секунд до верхней точки: подъём идёт плавной волной, по пройденной доле и скорости видно, где мы на ней
 function toTop(p,s){const f=Math.acos(1-2*cl(p,.01,.99));return s>.05?(Math.PI-f)*Math.sin(f)/(2*s):9}
 // первый повтор: герой только заносит молот. Повтор засчитан, а игра узнаёт настоящий путь веса
-function firstRep(c,t){st.reps=1;st.lastRep=t;st.maxAmp=c.amp;st.best=c.peak;st.ref=c.amp;c.n=1;c.full=true;c.loss=0;c.dmg=0;countRep(1,0);render()}
+function firstRep(c,t){st.reps=1;st.amp1=c.amp;st.lastRep=t;st.maxAmp=c.amp;st.best=c.peak;st.ref=c.amp;c.n=1;c.full=true;c.loss=0;c.dmg=0;countRep(1,0);render()}
 // добивающий удар: повтор, который стоит целью подхода. Не каждый бой: первая победа всегда с ним, потом примерно каждая третья
 const supReady=()=>st.sup&&Fight.sup&&st.reps+1>=st.plan;
 function release(c,t,p){stopSnd(c.grind);c.grind=null;c.tRel=t;c.pRel=p;Fight.go('rel')}
@@ -486,7 +555,7 @@ function topReached(c,t){
   if(c.v22&&c.peak){const r=cl(c.v22/c.peak,.5,1);st.r22=st.r22?st.r22*.6+r*.4:r}
   if(c.attacked){st.maxAmp=Math.max(st.maxAmp,c.amp);if(c.full)learnRef(c)}
   // мелкий толчок (меньше трети обычного подъёма) — не повтор, а остановка стопки: игнорируем
-  else if(c.amp<.04||c.con<.15||(st.reps>=2&&c.amp<.33*st.maxAmp)){c.skip=true;if(!c.tRel){st.phase='rest';st.cur=null;Fight.go('ret');setPhase('ТЯНИ','ph-rest')}return}
+  else if(c.amp<(fromTop()&&!st.reps?.18:.04)||c.con<.15||(st.reps>=2&&c.amp<.33*st.maxAmp)){c.skip=true;if(fromTop()&&!st.reps)return atTop(t);if(!c.tRel){st.phase='rest';st.cur=null;Fight.go('ret');setPhase('ТЯНИ','ph-rest')}return}
   else if(c.first){if(st.reps)st.ref=st.maxAmp=c.amp;else firstRep(c,t);if(Fight.climb&&!c.tRel){c.tRel=t;c.pRel=prog();Fight.go('rel')}}
   else if(!c.tRel&&halfOf(c.amp)){c.part=true;st.amps.push(c.amp);return} // встал на полпути: ждём, пойдёт ли дальше
   else if(!c.tRel){c.weak=true;c.tRel=t;c.pRel=prog();Fight.go('rel',true)}
@@ -537,7 +606,10 @@ function climbUp(c,kill,crit){
 }
 // таран охранника пришёл в щит
 function shieldHit(c){
-  sfx.shield();if(c)c.hits++;
+  sfx.shield();if(c)c.hits++;if(Fight.thief&&c&&!c.ok){c.owe=(c.owe||0)+1;return} // банка в щит летит всегда, а выматывает Воришку только опускание от 1,5 с (Дима, 01.01)
+  tire();
+}
+function tire(){
   const was=st.sta;st.sta=Math.max(0,st.sta-35);render();
   if(was>0&&st.sta<=0){snd(Fight.thief?'vor_scared':'enemy_exhausted',{delay:.15});
     if(st.exGap==null||st.reps-st.exRep>=st.exGap){st.exRep=st.reps;st.exGap=2+Math.floor(Math.random()*2);line('exhausted',3,L('Враг выдохся — бей!','He\'s gassed — hit him!'),.5)}}
@@ -552,7 +624,8 @@ function broken(c){
   if(st.php<=0)endSet('lost');
 }
 function finishRep(t){
-  const c=st.cur;c.ecc=c.tEnd-c.tDown;c.hold=c.tDown-c.tTop;if(!c.part&&!c.skip)st.amps.push(c.amp);
+  const c=st.cur;if(c.pre&&c.posTop-M.pos<.12)return atTop(t); // только качнул вес, ещё не опускался
+  c.ecc=c.tEnd-c.tDown;c.hold=c.tDown-c.tTop;if(!c.part&&!c.skip)st.amps.push(c.amp);
   if(!c.attacked&&!c.part)attack(c,c.weak); // экран не успел нарисовать удар (вкладка спала) — повтор всё равно засчитан
   if(st.over)return;
   M.bot=true;M.quiet=0;M.still=[];M.odd=0;st.phase='rest';st.cur=null;Fight.go('rest');setPhase('ТЯНИ','ph-rest');
@@ -588,13 +661,14 @@ function endSet(why){
   else if(why==='fled'||why==='left')line('fled',3,L('Ушёл… хромает. Ещё встретимся.','He\'s gone… limping. We\'ll meet again.'),.8,true);
   else if(why!=='won')say(T+'. '+X,true);
   // двойное дно (п. 7.5): после побега/добивания не объясняем словами, почему
-  $('#again').textContent=Fight.car?L('Поднять ещё раз','Lift again'):CL?L('Лезть ещё раз','Climb again'):L('Следующий бой','Next battle');$('#endTitle').textContent=T;$('#endText').textContent=X+(why==='won'?'':doneTxt(st.reps));
+  $('#again').textContent=Fight.car?L('Поднять ещё раз','Lift again'):CL?L('Лезть ещё раз','Climb again'):turn&&BATTLE.vor?L('Следующий бой: Воришка','Next battle: the Thief'):L('Следующий бой: Охранник 07','Next battle: Guard 07');$('#endTitle').textContent=T;$('#endText').textContent=X+(why==='won'?'':doneTxt(st.reps));
   $('#saveRec').textContent=L('Сохранить запись датчика в файл','Save sensor recording to a file');st.fix=0;$('#doneV').textContent=st.reps;const lr=st.log.filter(c=>c.full&&c.n>1).pop();$('#lastV').textContent=lr?L('Последний повтор: ','Last rep: ')+Math.round(100-100*lr.loss)+L('% от лучшей скорости подхода','% of the best speed in the set'):'';
   const rows=st.log.map((c,i)=>`<tr><td>${i+1}</td><td>${(c.con||0).toFixed(1)}</td><td>${(c.hold||0).toFixed(1)}</td><td>${c.ecc!=null?c.ecc.toFixed(1):'–'}</td><td>${Math.round((c.amp||0)*100)}</td><td>${(c.peak||0).toFixed(2)}</td><td>${Math.round((c.loss||0)*100)}%</td><td>${c.dmg||0}</td></tr>`).join('');
   $('#tbl').innerHTML=(LANG==='ru'?'<tr><th>#</th><th>подъём, с</th><th>пауза, с</th><th>негатив, с</th><th>ампл., см</th><th>пик, м/с</th><th>падение</th><th>урон</th></tr>':'<tr><th>#</th><th>pull, s</th><th>pause, s</th><th>lowering, s</th><th>range, cm</th><th>peak, m/s</th><th>loss</th><th>damage</th></tr>')+rows;
   const tt=x=>x==null?null:r2(x-st.t0),log={v:2,when:new Date().toString(),ua:navigator.userAgent,fps:Fight.fps,sim:M.sim,foe:Fight.car?'car':CL?'climb':V?'thief':'guard',ex:S.ex,rel:S.rel,src:S.src,place:S.place,target:st.plan,done:st.reps,fix:0,result:why,cal:st.cal||[],res:st.res||[],reps:st.log.map(c=>({con:r2(c.con||0),hold:r2(c.hold||0),ecc:c.ecc!=null?r2(c.ecc):null,amp:r2(c.amp||0),peak:r2(c.peak||0),loss:r2(c.loss||0),dmg:c.dmg||0,miss:!!c.miss,hits:c.hits,hurt:!!c.hurt,pRel:r2(c.pRel||0),t:[c.tUp,c.tRel,c.tHit,c.tTop,c.tDown,c.tEnd].map(tt)})),raw:st.raw};
   $('#logBox').value=JSON.stringify(log);st.end={log,why,T,X:$('#endText').textContent,won:T_.won,no:T_.fled};
   // сначала видно, чем кончилось (улетел или ударил), потом итоги
+  if(!M.sim&&st.reps>0)dayAdd(CL?PLACE:V?'thief':'guard',S.ex);
   const me=st;if(why==='fled'||why==='left')Fight.away();else if(why==='killed')Fight.punish();
   setTimeout(()=>{if(st===me){show('end');restTimer(120)}},V&&(why==='fled'||why==='left')?2600:V&&why==='killed'?1900:['fled','left','lost','killed'].includes(why)?1400:0);
 }
@@ -610,7 +684,7 @@ const goalOf=ex=>cl(Math.round(+ls('ironGoal_'+ex,ex==='pull'?10:12))||12,2,30),
 function setGoal(n){S.target=cl(n,2,30);try{localStorage.setItem('ironGoal_'+S.ex,S.target)}catch(e){}showGoal()}
 document.querySelectorAll('[data-goal]').forEach(b=>b.addEventListener('click',()=>setGoal(S.target+ +b.dataset.goal)));
 document.querySelectorAll('[data-fix]').forEach(b=>b.addEventListener('click',()=>fixReps(+b.dataset.fix)));
-function restTimer(s){clearInterval(restIv);let left=s;const f=()=>{$('#timer').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');if(left<=0){clearInterval(restIv);if(has('rest_end'))snd('rest_end');else beep(660,.4,'triangle',.4);if(Fight.car)say(L('Отдохнул? Он ещё под машиной.','Rested? He\'s still under the car.'),true);else if(Fight.climb)say(L('Отдохнул? Лезем дальше.','Rested? Keep climbing.'),true);else line('rest_end',3,L('Слышишь шаги? Он вернулся.','Hear those footsteps? He\'s back!'),1,true)}left--};f();restIv=setInterval(f,1000)}
+function restTimer(s){clearInterval(restIv);let left=s;const f=()=>{const x=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');$('#timer').textContent=x;$('#restC').hidden=left<=0;$('#restC').textContent=L('отдых ','rest ')+x;if(left<=0){clearInterval(restIv);if(has('rest_end'))snd('rest_end');else beep(660,.4,'triangle',.4);if(Fight.car)say(L('Отдохнул? Он ещё под машиной.','Rested? He\'s still under the car.'),true);else if(Fight.climb)say(L('Отдохнул? Лезем дальше.','Rested? Keep climbing.'),true);else line('rest_end',3,L('Слышишь шаги? Он вернулся.','Hear those footsteps? He\'s back!'),1,true)}left--};f();restIv=setInterval(f,1000)}
 
 /* ---- график скорости ---- */
 const spark=[];
@@ -645,6 +719,7 @@ const onPhone=e=>{if(S.src!=='ble')onMotion(e)};
 const BLE_T={choose:['Выбери датчик в списке…','Pick the sensor in the list…','wait'],connecting:['Подключаюсь…','Connecting…','wait'],on:['Датчик подключён','Sensor connected','ok'],lost:['Связь пропала, подключаю снова…','Connection lost, reconnecting…','wait'],silent:['Подключён, но данных нет','Connected, but no data','bad'],off:['Датчик не подключён','Sensor not connected','']};
 const bleCan=()=>!!(window.IronSensor&&IronSensor.Sensor.supported());
 function bleShow(){
+  {const t=S.src==='ble'?L(...BLE_T[bleK])+(bleK==='on'&&bleBat?' · '+bleBat:''):L('телефон','phone');$('#srcNow').textContent=$('#srcNow2').textContent=t}
   const [ru,en,c]=BLE_T[bleK],busy=bleK==='choose'||bleK==='connecting';$('#bleTxt').textContent=L(ru,en)+(bleK==='on'&&bleBat?' · '+bleBat:'');$('#bleTxt').className=c;
   $('#bleBtn').hidden=!bleCan()||busy;$('#bleBtn').textContent=bleK==='off'?L('Подключить','Connect'):L('Отключить','Disconnect');
   $('#bleHint').textContent=!bleCan()?/iPhone|iPad/.test(navigator.userAgent)?L('На iPhone датчик в браузере не подключается. Открой игру на Android в Chrome.','The sensor can\'t connect in an iPhone browser. Open the game on Android in Chrome.'):L('Этот браузер не умеет подключать датчик. Открой игру в Chrome.','This browser can\'t connect the sensor. Open the game in Chrome.'):bleErr?L(...bleErr):bleK==='off'?L('Включи датчик и Bluetooth на телефоне, нажми «Подключить» и выбери в списке имя на WT.','Switch on the sensor and Bluetooth, tap "Connect" and pick the name starting with WT.'):bleK==='silent'?L('Выключи и включи датчик, затем подключи его снова.','Switch the sensor off and on, then connect it again.'):'';
@@ -683,15 +758,15 @@ $('#saveRec').addEventListener('click',()=>{if(!bleRec)return;let log=null;try{l
 async function start(demo){
   if(start.w)return;
   if(!demo&&S.src==='ble'&&bleK!=='on'&&!(await bleConnect()))return;
-  S.ex=$('#ex').value;$('#startErr').textContent='';if(!Fight.ready){start.w=true;$('#startErr').textContent=L('Сцена ещё загружается. Начнётся сама.','The scene is still loading. It will start by itself.')}try{await loadFight()}catch(e){return}finally{start.w=false}$('#startErr').textContent='';
+  S.ex=$('#ex').value;$('#startErr').textContent='';if(!sceneOK()){start.w=true;$('#startErr').textContent=L('Сцена ещё загружается. Начнётся сама.','The scene is still loading. It will start by itself.')}try{await loadFight()}catch(e){return}finally{start.w=false}$('#startErr').textContent='';
   S.rel=+$('#rel').value/100;S.place=$('#place').value;S.target=goalOf(S.ex);showGoal();S.voice=$('#voice').value==='1';
   try{initAudio();ac.resume()}catch(e){}
   try{wake=await navigator.wakeLock?.request('screen')}catch(e){}
   try{if(typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission){const r=await DeviceMotionEvent.requestPermission();if(r!=='granted')throw 0}}catch(e){}
   window.addEventListener('devicemotion',onPhone);gotMotion=false;M.lastT=0;bleCut=false;bleQ.length=0;bleRec=S.src==='ble'&&!demo?{t0:performance.now()/1000,data:[],n:new IronSensor.Reps()}:null;
-  M.sim=demo;M.demo=demo;M.recal=0;show('battle');newBattle();
+  clearInterval(restIv);$('#restC').hidden=true;if(Fight===BATTLE){PLACE=turn&&BATTLE.vor?'thief':'guard'}getBin.go(PLACE);M.sim=demo;M.demo=demo;M.recal=0;show('battle');newBattle();
   if(Fight.climb){loadSnd(Fight.car?SNDK:SNDC);rainOn()}
-  if(!demo)return calibrate(Fight.climb&&!Fight.car?PREP_PULL:PREP);
+  if(!demo)return calibrate(fromTop()?PREP_TOP:Fight.climb&&!Fight.car?PREP_PULL:PREP);
   M.mode='run';setPhase('ТЯНИ','ph-rest');const n=S.target,amp=REF[S.ex]; // показ: подход с растущей усталостью, на 5-м повторе вес брошен
   for(let i=0;i<n;i++)simRep({con:.95+(i/(n-1))**2.2,hold:i%4===2?1.2:.3,ecc:i===4?.6:2.6,amp});
 }
@@ -704,25 +779,58 @@ function humSet(k){if(k<0||!st||st.over)return humOff();if(!hum){if(!ac||!has('c
 Car.init({M,st:view,on:()=>Fight===Car,get rel(){return S.rel},impact:w=>attack(st.rep,w||(st.rep&&st.rep.weak)),hurt:broken,cue:(n,delay=0,gain=1)=>snd(n,{delay,gain}),hum:humSet,film(){$('#battle').classList.add('film');rainOff();humOff();snd('car_final',{bus:sfxBus})}});
 Climb.init({M,st:view,on:()=>Fight===Climb,get rel(){return S.rel},impact:w=>attack(st.rep,w||(st.rep&&st.rep.weak)),hurt:broken,cue:(n,delay=0,gain=1)=>snd(n,{delay,gain}),film(){$('#battle').classList.add('film');rainOff();snd('climb_final',{bus:sfxBus})}});
 Fight.init({M,st:view,get rel(){return S.rel},impact:w=>attack(st.rep,w||(st.rep&&st.rep.weak)),block:shieldHit,hurt:broken,land:()=>sfx.win(),cue:(n,delay=0,gain=1)=>snd(n,{delay,gain})});
-const GO=$('#go'),goTxt=()=>Fight.car?L('Поднять','Lift'):Fight.climb?L('Лезть','Climb'):L('В бой','Fight'),pickScene=()=>{Fight={pull:Climb,dead:Car}[$('#ex').value]||BATTLE;$('#pullTip').hidden=Fight!==Climb;$('#deadTip').hidden=Fight!==Car;$('#howFight').hidden=!!Fight.climb},loadFight=()=>{pickScene();const F=Fight;if(F.ready){GO.disabled=false;GO.textContent=goTxt();return Promise.resolve()}return F.load(p=>{if(F!==Fight)return;GO.disabled=p<1;GO.textContent=p<1?L('Загрузка ','Loading ')+Math.round(p*100)+'%':goTxt()}).catch(e=>{GO.disabled=false;GO.textContent=L('Повторить загрузку','Retry loading');$('#startErr').textContent=L('Картинки боя не загрузились. Проверь интернет и нажми ещё раз.','Battle graphics failed to load. Check the connection and try again.');throw e})};
+const GO=$('#go'),goTxt=()=>Fight.car?L('Поднять','Lift'):Fight.climb?L('Лезть','Climb'):L('В бой','Fight'),pickScene=()=>{Fight={pull:Climb,dead:Car,rdl:Car}[$('#ex').value]||BATTLE;$('#pullTip').hidden=Fight!==Climb;$('#deadTip').hidden=$('#ex').value!=='dead';$('#rdlTip').hidden=$('#ex').value!=='rdl';$('#howFight').hidden=!!Fight.climb},sceneOK=()=>Fight.ready&&(PLACE!=='thief'||Fight!==BATTLE||BATTLE.vor),loadFight=()=>{pickScene();getBin.go(PLACE);const F=Fight,P=PLACE,same=()=>F===Fight&&P===PLACE,part=P==='thief'?.6:1,pr=p=>{if(!same())return;GO.disabled=p<1;GO.textContent=p<1?L('Загрузка ','Loading ')+Math.round(p*100)+'%':goTxt()};if(sceneOK()){pr(1);return Promise.resolve()}
+  return (F.ready?Promise.resolve():F.load(p=>{if(same())pr(Math.min(.99,p*part))})).then(async()=>{while(same()&&!sceneOK()){pr(.6+.39*BATTLE.vorP);await new Promise(r=>setTimeout(r,200))}if(same())pr(1)}).catch(e=>{if(same()){GO.disabled=false;GO.textContent=L('Повторить загрузку','Retry loading');$('#startErr').textContent=L('Картинки не загрузились. Проверь интернет и нажми ещё раз.','Graphics failed to load. Check the connection and try again.')}throw e})};
+/* ---- меню: куда идём и чем занимаемся. Порядок свободный: тренажёр может быть занят (Дима, 01.01) ---- */
+const PL={guard:['Охранник 07','Guard 07'],thief:['Воришка','The Thief'],roof:['Крыша','The Roof'],car:['Машина','The Car']},PEX={guard:['face','tri','delt','lat'],roof:['pull'],car:['dead','rdl']};PEX.thief=PEX.guard;
+const EXN={face:['Лицевая тяга','Face pull'],tri:['Трицепс на блоке','Triceps pushdown'],delt:['Средняя дельта на блоке','Side delt raise'],lat:['Тяга верхнего блока','Lat pulldown'],pull:['Подтягивания','Pull-ups'],dead:['Становая тяга','Deadlift','Штанга, старт с пола','Barbell, starts from the floor'],rdl:['Румынская тяга','Romanian deadlift','Гантели, старт стоя: первое опускание не считается','Dumbbells, starts standing: the first way down doesn\'t count']};
+const today=()=>{const n=new Date();return n.getFullYear()+'-'+(n.getMonth()+1)+'-'+n.getDate()};
+function day(){try{const d=JSON.parse(ls('ironDay','{}'));if(d.d===today())return d}catch(e){}return{d:today(),p:{},x:{}}}
+function dayAdd(p,x){const d=day();d.p[p]=(d.p[p]||0)+1;d.x[x]=(d.x[x]||0)+1;try{localStorage.setItem('ironDay',JSON.stringify(d))}catch(e){}}
+const setsTxt=n=>LANG==='ru'?n+' '+(n%10===1&&n%100!==11?'подход':n%10>1&&n%10<5&&(n%100<10||n%100>20)?'подхода':'подходов'):n+(n===1?' set':' sets');
+function drawMenu(){const d=day(),nx=Object.keys(PL).find(k=>!d.p[k]);
+  $('#list').innerHTML=Object.keys(PL).map(k=>`<button type="button" class="pl" data-pl="${k}"><img src="menu/${k}.avif" alt="">${d.p[k]?`<i>${L('сегодня ','today ')+setsTxt(d.p[k])}</i>`:k===nx?`<i class="nx">${L('дальше по пути','next on the way')}</i>`:''}<span><b>${L(...PL[k])}</b><small>${PEX[k].map(x=>L(...EXN[x])).map((x,i)=>i?x.toLowerCase():x).join(', ')}</small></span></button>`).join('');
+  $('#plName').textContent=L(...PL[PLACE]);$('#shot').src='menu/'+PLACE+'.avif';
+  $('#exos').innerHTML=PEX[PLACE].map(x=>{const e=EXN[x],sub=e[2]?L(e[2],e[3]):'';return `<button type="button" class="exo" role="radio" aria-checked="${x===S.ex}" data-x="${x}"><span><b>${L(e[0],e[1])}</b>${sub?`<small>${sub}</small>`:''}</span><small>${d.x[x]?setsTxt(d.x[x]):''}</small></button>`}).join('')}
+function setEx(x){$('#ex').value=x;$('#ex').dispatchEvent(new Event('change'))}
+function goPlace(p){PLACE=p;turn=p==='thief';const x=ls('ironEx_'+p,'');setEx(PEX[p].includes(x)?x:PEX[p][0]);try{localStorage.setItem('ironPlace',p)}catch(e){}}
+// переход между экранами меню: выбранный кадр вырастает в шапку
+function go(id,img){const f=()=>{drawMenu();show(id)};if(!img||!document.startViewTransition||matchMedia('(prefers-reduced-motion:reduce)').matches)return f();
+  img.style.viewTransitionName='shot';document.startViewTransition(()=>{img.style.viewTransitionName='';f();$('#shot').style.viewTransitionName='shot'}).finished.finally(()=>{$('#shot').style.viewTransitionName=''})}
+// «Назад» (на экране и кнопка телефона) ведёт на экран выше, а не закрывает игру: иначе отключился бы датчик
+const UP={places:'title',opts:'title',start:'places',end:'places'};let srcFrom='title',held=false;
+function guardBack(){if(SCR!=='title'&&!held&&!INFRAME&&window.history){held=true;window.history.pushState({iron:1},'')}}
+function backOne(){if(SCR==='battle'){$('#callout').textContent=L('Чтобы выйти, нажми «Закончить подход».','To leave, tap "End set".');return guardBack()}go(SCR==='srcS'?srcFrom:UP[SCR]||'title')}
+window.addEventListener('popstate',()=>{held=false;if(SCR!=='title')backOne()});
+$('#back').addEventListener('click',()=>{if(held)window.history.back();else backOne()});
+$('#playBtn').addEventListener('click',()=>{try{ac&&ac.resume()}catch(e){}go('places')});$('#optBtn').addEventListener('click',()=>go('opts'));$('#other').addEventListener('click',()=>go('places'));
+for(const b of ['#srcBtn','#srcBtn2'])$(b).addEventListener('click',()=>{srcFrom=SCR;go('srcS')});
+$('#list').addEventListener('click',e=>{const b=e.target.closest('[data-pl]');if(b){goPlace(b.dataset.pl);go('start',b.querySelector('img'))}});
+$('#exos').addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(b){setEx(b.dataset.x);$('#exos [aria-checked=true]').focus()}});
+// дождь на заставке: рисуем, только пока она на экране
+{const c=$('#rain'),D=[];let g=null,last=0;const calm=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
+const f=n=>{if(SCR!=='title'||document.hidden||calm){setTimeout(()=>requestAnimationFrame(f),300);return}requestAnimationFrame(f);if(!g)g=c.getContext('2d');const W=c.clientWidth,H=c.clientHeight,k=Math.min(2,devicePixelRatio||1),dt=Math.min(.05,(n-last)/1000);last=n;if(c.width!==Math.round(W*k)){c.width=Math.round(W*k);c.height=Math.round(H*k)}
+  while(D.length<130)D.push({x:Math.random()*1.2,y:Math.random(),z:.35+Math.random()*.65});g.setTransform(k,0,0,k,0,0);g.clearRect(0,0,W,H);g.strokeStyle='#bfe0f2';
+  for(const p of D){p.y+=dt*(1.1+p.z);p.x-=dt*.07*p.z;if(p.y>1.05){p.y=-.06;p.x=Math.random()*1.2}const l=26*p.z;g.globalAlpha=.07+.2*p.z*p.z;g.lineWidth=.6+.8*p.z;g.beginPath();g.moveTo(p.x*W,p.y*H);g.lineTo(p.x*W-l*.05,p.y*H+l);g.stroke()}g.globalAlpha=1};if(!INFRAME||1)requestAnimationFrame(f)}
 $('#count').checked=COUNT;$('#count').addEventListener('change',e=>{COUNT=e.target.checked;try{localStorage.setItem('ironCount',COUNT?'1':'0')}catch(_){}if(COUNT&&ac)loadCount()});
-$('#ex').addEventListener('change',()=>{S.ex=$('#ex').value;S.target=goalOf(S.ex);showGoal();loadFight().catch(()=>{});if(ac&&S.ex==='pull')loadSnd(SNDC);if(ac&&S.ex==='dead')loadSnd(SNDK)});
-if(location.hash==='#climb')$('#ex').value='pull';if(location.hash==='#car')$('#ex').value='dead'; // #climb в адресе — сразу подъём
+$('#ex').addEventListener('change',()=>{S.ex=$('#ex').value;{const own=Object.keys(PEX).find(k=>PEX[k].includes(S.ex));if(!PEX[PLACE].includes(S.ex))PLACE=own;try{localStorage.setItem('ironEx_'+PLACE,S.ex)}catch(e){}}drawMenu();S.target=goalOf(S.ex);showGoal();loadFight().catch(()=>{});if(ac&&S.ex==='pull')loadSnd(SNDC);if(ac&&isCar())loadSnd(SNDK)});
+if(location.hash==='#climb')$('#ex').value='pull';if(location.hash==='#car')$('#ex').value='dead';if(location.hash==='#rdl')$('#ex').value='rdl'; // #climb в адресе — сразу подъём
+if(/^#(climb|car|rdl|vor)$/.test(location.hash))PLACE={'#climb':'roof','#vor':'thief'}[location.hash]||'car';else{const p=ls('ironPlace','guard');if(PL[p]){PLACE=p;turn=p==='thief';const x=ls('ironEx_'+p,'');$('#ex').value=PEX[p].includes(x)?x:PEX[p][0]}}
 S.ex=$('#ex').value;S.target=goalOf(S.ex);showGoal();
 loadFight().catch(()=>{});
 GO.addEventListener('click',()=>start(false));$('#demo').addEventListener('click',()=>start(true));
 $('#stop').addEventListener('click',()=>{clearInterval(cdIv);M.mode='none';endSet('stop')});
 $('#recal').addEventListener('click',()=>{if(!st||st.over||M.sim)return;M.recal=1;st.phase='rest';st.cur=null;calibrate(3)});
-$('#again').addEventListener('click',()=>{clearInterval(restIv);start(!!M.demo)});
+$('#again').addEventListener('click',()=>start(!!M.demo));
 $('#copy').addEventListener('click',async()=>{const t=$('#logBox');try{await navigator.clipboard.writeText(t.value);$('#copy').textContent=L('Скопировано','Copied')}catch(e){t.select();$('#copy').textContent=L('Выдели и скопируй вручную','Select and copy manually')}});
-setSrc(ls('ironSrc','phone'));
-window.__iron={PROF,ble,get bleK(){return bleK},get scene(){return Fight},M,S,get st(){return st},feed,simQ,simRep,newBattle,onMotion,show}; // для проверок
+setSrc(ls('ironSrc','phone'));if(INFRAME)$('#srcBtn').hidden=$('#srcBtn2').hidden=true;show(/^#(climb|car|rdl|vor)$/.test(location.hash)?'start':'title');
+window.__iron={PROF,ble,get bleK(){return bleK},get scene(){return Fight},M,S,get st(){return st},feed,simQ,simRep,newBattle,onMotion,show,go,goPlace,get screen(){return SCR},get place(){return PLACE}}; // для проверок
 try{initAudio()}catch(e){} // грузим звуки заранее; играть начнут после первого нажатия
 setVol(VOL,MUTED);
 // язык всего приложения: текст и голос. Русский текст хранится в data-ru, английский в data-en
-const applyLang=()=>{document.documentElement.lang=LANG;document.title=L('Железо — тестовый бой','Iron — Test Battle');
+const applyLang=()=>{document.documentElement.lang=LANG;document.title=L('Железо','Iron');
   document.querySelectorAll('[data-en]').forEach(el=>{if(el.dataset.ru==null)el.dataset.ru=el.innerHTML;el.innerHTML=LANG==='ru'?el.dataset.ru:el.dataset.en});
-  $('#fight').setAttribute('aria-label',L('Герой с молотом и щитом против врага','Hero with a hammer and shield against an enemy'));$('#go').textContent=Fight.ready?goTxt():L('Загрузка…','Loading…');setVol(VOL,MUTED);bleShow()};
+  $('#fight').setAttribute('aria-label',L('Герой с молотом и щитом против врага','Hero with a hammer and shield against an enemy'));if(sceneOK())$('#go').textContent=goTxt();drawMenu();setVol(VOL,MUTED);bleShow()};
 const showLang=()=>{$('#lang').textContent=LANG.toUpperCase();$('#lang').title=L('Язык: русский','Language: English');applyLang()};showLang();
 $('#lang').addEventListener('click',()=>{LANG=LANG==='en'?'ru':'en';try{localStorage.setItem('ironLang',LANG)}catch(e){}showLang();try{ac&&ac.resume()}catch(_){}vox('done',3)}); // нажал — сразу слышишь голос на новом языке
 $('#vol').addEventListener('input',e=>{try{ac&&ac.resume()}catch(_){}setVol(+e.target.value,false)});
