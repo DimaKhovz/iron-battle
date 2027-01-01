@@ -42,8 +42,8 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--cyan);outline-
 .sm{font-size:13px;color:var(--mute);display:flex;justify-content:space-between}
 /* экран боя: картинка на весь телефон, цифры сверху и снизу, середина свободна для героев */
 #battle{position:fixed;inset:0;z-index:2;max-width:calc(100vh*.62);margin:0 auto;overflow:hidden;background:#24343f;display:flex;flex-direction:column;justify-content:space-between;padding:64px 14px calc(env(safe-area-inset-bottom) + 10px)}
-#fight,#climb,#car{position:absolute;inset:0;width:100%;height:100%}
-#climb,#car,.climb #fight{display:none}.climb #climb,.car #car{display:block}.climb.car #climb{display:none}.climb .staRow,.climb #spark,.climb .stats .noClimb{display:none}.climb .hp i{background:linear-gradient(90deg,#b8862a,var(--gold));transition:width .6s ease}.climb .phase{text-shadow:0 2px 14px #000}
+#fight,#climb,#car,#bot{position:absolute;inset:0;width:100%;height:100%}
+#climb,#car,#bot,.climb #fight,.elec #fight{display:none}.elec #bot{display:block}.climb #climb,.car #car{display:block}.climb.car #climb{display:none}.climb .staRow,.climb #spark,.climb .stats .noClimb{display:none}.climb .hp i{background:linear-gradient(90deg,#b8862a,var(--gold));transition:width .6s ease}.climb .phase{text-shadow:0 2px 14px #000}
 #battle>.top,#battle>.bot{transition:opacity .35s}.card[hidden]{display:none}.climb .stats{grid-template-columns:1.5fr 1fr 1fr}.film>.top,.film>.bot{opacity:0;pointer-events:none}#battle>.top,#battle>.bot{position:relative;z-index:1}
 #battle .bar{height:9px;background:#0008}#battle .sm{color:#c3ced6}
 #arena{position:absolute;left:0;right:0;top:44%;height:0;z-index:1}
@@ -195,6 +195,7 @@ body.s-title #restC,body.s-battle #restC,body.s-end #restC{display:none}.timer{f
   <canvas id="fight" role="img" aria-label="Герой с молотом и щитом против врага"></canvas>
   <canvas id="climb" role="img" aria-label="Герой лезет по пожарной лестнице на крышу"></canvas>
   <canvas id="car" role="img" aria-label="Герой поднимает машину, под которой застрял Воришка"></canvas>
+  <canvas id="bot" role="img" aria-label="Бой на крыше с роботом-электриком"></canvas>
   <div id="arena"></div>
   <div class="top">
     <div class="name"><b id="foeName" data-en="Guard 07">Охранник 07</b><span class="sm" id="hpTxt"></span></div>
@@ -248,10 +249,11 @@ body.s-title #restC,body.s-battle #restC,body.s-end #restC{display:none}.timer{f
 
 </div>
 <script src="sensor.js?v=dd4351ed"></script>
-<script src="load.js?v=45a2ff99"></script>
+<script src="load.js?v=c55498d8"></script>
 <script src="fight.js?v=f87f9b6a"></script>
 <script src="car.js?v=802bf4d7"></script>
 <script src="climb.js?v=592b890a"></script>
+<script src="bot.js?v=6a89dbb6"></script>
 <script>
 {
 const BATTLE=window.Fight;let Fight=BATTLE; // Fight — текущая сцена: бой или подъём (Climb, те же вызовы)
@@ -270,7 +272,7 @@ const PREP_TOP=12,TOP_REST=25,fromTop=()=>S.ex==='rdl',isCar=()=>S.ex==='dead'||
 /* ---- звук: файлы из audio/game, общий регулятор громкости игры ---- */
 const SND={hammer_hit:8,hammer_heavy:4,hammer_crit:4,hammer_glance:4,hammer_grind:4,shield_block:8,shield_bounce:4,player_hit:4,player_hit_heavy:4,done_hurt:4,hit_ringing:4,heartbeat:4,player_down:4,enemy_exhausted:4,enemy_stagger:4,storm_swell:4,enemy_fall:4,enemy_retreat:4,rest_end:4,
   vor_shield:4,vor_body:3,vor_ground:4,vor_burst:4,vor_rummage:4,vor_ouch:4,vor_scared:4,vor_giggle:4,vor_jump:2,vor_slam:4,vor_runwin:1,vor_runfog:1};
-const SNDC={climb_creak:3,climb_strain:4,climb_hand:3,climb_step:3,climb_snap:4,climb_jerk:3,climb_debris:2,climb_thunder:3,climb_final:1,climb_rain:1},SNDK={climb_strain:4,climb_thunder:3,climb_rain:1,car_creak:3,car_step:3,car_down:3,car_drop:2,car_rope:2,car_final:1,car_hum:1}; // звуки подъёма: грузим, только когда он выбран
+const SNDC={climb_creak:3,climb_strain:4,climb_hand:3,climb_step:3,climb_snap:4,climb_jerk:3,climb_debris:2,climb_thunder:3,climb_final:1,climb_rain:1},SNDK={climb_strain:4,climb_thunder:3,climb_rain:1,car_creak:3,car_step:3,car_down:3,car_drop:2,car_rope:2,car_final:1,car_hum:1},SNDB={bot_zap:3,bot_idle:3,bot_break:3,bot_charge:1,bot_off:1,climb_thunder:3,climb_rain:1}; // звуки подъёма: грузим, только когда он выбран
 const LOOPS={hammer_grind:1,heartbeat:1,climb_rain:1,car_hum:1}; // петли в wav: mp3 даёт щелчок на стыке
 /* звуки ждут, пока скачаются картинки для старта: вместе они весят больше картинок и отбирали у них интернет (план 9.32).
    late: 0 — нужное сразу, 1 — тяжёлые петли, 2 — голос на другом языке (1 и 2 идут по одному, чтобы не обгонять кадры). Картинки не грузятся дольше 25 с — звуки идут всё равно */
@@ -299,7 +301,7 @@ function initAudio(){
   sfxBus.connect(duckEQ).connect(master);voxBus=ac.createGain();voxBus.gain.value=1.2;voxBus.connect(master);
   for(const L of ['en','ru'])for(const n of VOX){const k='vox_'+L+'_'+n;BUF[k]=[];for(let i=1;i<=(VOXN[n]||1);i++)sndGet('audio/vox/spark_'+(L==='ru'?'ru_':'')+n+'_0'+i+'.mp3',L===LANG?0:2).then(b=>ac.decodeAudioData(b)).then(d=>{d.vi=i-1;BUF[k].push(d)}).catch(()=>{})}
   if(COUNT)loadCount();
-  loadSnd(SND);if(S.ex==='pull')loadSnd(SNDC);if(isCar())loadSnd(SNDK);
+  loadSnd(SND);if(S.ex==='pull')loadSnd(SNDC);if(isCar())loadSnd(SNDK);if(PLACE==='bot')loadSnd(SNDB);
 }
 function loadSnd(list){
   for(const [n,c] of Object.entries(list)){if(BUF[n])continue;BUF[n]=[];for(let i=1;i<=c;i++)
@@ -361,13 +363,13 @@ const r2=x=>Math.round(x*100)/100;
 // враги выходят по очереди: сначала охранник, потом Воришка, потом снова охранник (Дима, 24.12)
 let PLACE=location.hash==='#vor'?'thief':'guard',turn=PLACE==='thief'; // #vor в адресе — для проверки: сразу Воришка
 function newBattle(){
-  Fight.pick(turn);const who=$('#foeName'),nm=Fight.car?['Воришка под машиной','Thief under the car']:Fight.climb?['Подъём на крышу','Climb to the roof']:Fight.thief?['Воришка','The Thief']:['Охранник 07','Guard 07'];who.dataset.ru=nm[0];who.dataset.en=nm[1];who.textContent=L(...nm);$('#battle').classList.toggle('climb',!!Fight.climb);$('#battle').classList.toggle('car',!!Fight.car);$('#battle').classList.remove('film');
+  Fight.pick(turn);const who=$('#foeName'),nm=Fight.car?['Воришка под машиной','Thief under the car']:Fight.climb?['Подъём на крышу','Climb to the roof']:Fight.thief?['Воришка','The Thief']:Fight.bot?['Электрик','The Electrician']:['Охранник 07','Guard 07'];who.dataset.ru=nm[0];who.dataset.en=nm[1];who.textContent=L(...nm);$('#battle').classList.toggle('climb',!!Fight.climb);$('#battle').classList.toggle('car',!!Fight.car);$('#battle').classList.toggle('elec',!!Fight.bot);$('#battle').classList.remove('film');
   const hp=S.target*12;simQ.length=0;$('#battle').classList.remove('fly');
-  st={hp,hpMax:hp,plan:S.target,near:0,stage:0,ref:REF[S.ex],loss:0,rep:null,amps:[],ev:[],sup:!Fight.thief&&(ls('ironSup','0')!=='1'||Math.random()<1/3),sta:100,php:100,reps:0,combo:0,best:0,maxAmp:0,fatigued:false,phase:'rest',cur:null,log:[],raw:[],t0:performance.now()/1000,lastRep:performance.now()/1000,over:false};
+  st={hp,hpMax:hp,plan:S.target,near:0,stage:0,ref:REF[S.ex],loss:0,rep:null,amps:[],ev:[],sup:Fight.bot||!Fight.thief&&(ls('ironSup','0')!=='1'||Math.random()<1/3),sta:100,php:100,reps:0,combo:0,best:0,maxAmp:0,fatigued:false,phase:'rest',cur:null,log:[],raw:[],t0:performance.now()/1000,lastRep:performance.now()/1000,over:false};
   Object.assign(M,{win:[],hold:false,resT:0,v:0,pos:0,quiet:0,avf:0,odd:0,q:QUIET,q2:.07,q2t:0});kfInit(.02);spark.length=0;heart();render();Fight.reset();
 }
 function render(){
-  if(Fight.climb){const k=st.won?1:st.near*.95;$('#hpBar').style.width=100*k+'%';$('#hpTxt').textContent=Fight.car?st.won?L('свободен!','free!'):k<.05?L('зажат','stuck'):k<.5?L('машина сдвинулась','the car has moved'):k<.8?L('уже свободнее','more room now'):L('ещё чуть-чуть','almost'):st.won?L('крыша!','the roof!'):k<.05?L('начало пути','just started'):k<.5?L('высоко ещё','long way up'):k<.8?L('уже ближе','getting closer'):L('почти у края','almost there')}else{$('#hpBar').style.width=(100*st.hp/st.hpMax)+'%';$('#hpTxt').textContent=st.hp<=0?L('разбит','destroyed'):[L('цел','intact'),L('побит','damaged'),L('выдохся','worn out')][st.stage]}
+  if(Fight.climb){const k=st.won?1:st.near*.95;$('#hpBar').style.width=100*k+'%';$('#hpTxt').textContent=Fight.car?st.won?L('свободен!','free!'):k<.05?L('зажат','stuck'):k<.5?L('машина сдвинулась','the car has moved'):k<.8?L('уже свободнее','more room now'):L('ещё чуть-чуть','almost'):st.won?L('крыша!','the roof!'):k<.05?L('начало пути','just started'):k<.5?L('высоко ещё','long way up'):k<.8?L('уже ближе','getting closer'):L('почти у края','almost there')}else{$('#hpBar').style.width=(100*st.hp/st.hpMax)+'%';$('#hpTxt').textContent=st.hp<=0?Fight.bot?L('обесточен','powered down'):L('разбит','destroyed'):[L('цел','intact'),L('побит','damaged'),L('выдохся','worn out')][st.stage]}
   $('#staBar').style.width=st.sta+'%';$('#staTxt').textContent=st.sta<=0?L('выдохся!','exhausted!'):Math.round(st.sta)+'%';
   $('#meBar').style.width=Math.max(0,st.php)+'%';$('#meTxt').textContent=Math.max(0,st.php);
   $('#sReps').innerHTML=st.reps+'<small>/'+st.plan+'</small>';$('#sCombo').textContent=st.combo;
@@ -611,8 +613,9 @@ function climbUp(c,kill,crit){
   return{pw:1,kill};
 }
 // таран охранника пришёл в щит
-function shieldHit(c){
-  sfx.shield();if(c)c.hits++;if(Fight.thief&&c&&!c.ok){c.owe=(c.owe||0)+1;return} // банка в щит летит всегда, а выматывает Воришку только опускание от 1,5 с (Дима, 01.01)
+function shieldHit(c,light){
+  sfx.shield();if(c)c.hits++;if(light)return; // электрик бьёт вдвое чаще: выносливость тратит каждый второй удар
+  if(Fight.thief&&c&&!c.ok){c.owe=(c.owe||0)+1;return} // банка в щит летит всегда, а выматывает Воришку только опускание от 1,5 с (Дима, 01.01)
   tire();
 }
 function tire(){
@@ -644,6 +647,8 @@ function finishRep(t){
 }
 function win(sup){
   st.over=st.won=true;if(Fight.climb){const me=st;render();heart();$('#callout').textContent='';setPhase('ПОБЕДА','ph-up');setTimeout(()=>{if(st===me)endSet('won')},8900);return} // пока идёт ролик последнего повтора
+  if(Fight.bot){const me=st;render();heart();$('#callout').textContent='';setPhase('','ph-up');$('#battle').classList.add('fly'); // оседает на колено и гаснет
+    setTimeout(()=>{if(st!==me)return;setPhase('ПОБЕДА','ph-up');say(L('Электрик обесточен!','The electrician is powered down!'),true)},5200);setTimeout(()=>{if(st===me)endSet('won')},9300);return}
   const me=st,txt=()=>{if(st!==me)return;$('#battle').classList.remove('fly');setPhase('ПОБЕДА','ph-up');say(Fight.thief?L('Мешок пуст! Воришка удирает!','The sack is empty! The thief runs for it!'):L('Охранник разбит!','The guard is down!'),true)};
   if(sup){if(!M.sim)try{localStorage.setItem('ironSup','1')}catch(e){} // показ супер-удар не «тратит»
     $('#callout').textContent='';setPhase('','ph-up');$('#battle').classList.add('fly');snd('enemy_stagger',{delay:.5,gain:.8});setTimeout(txt,1600)} // грохот падения — в landed(), когда он ударился о землю
@@ -651,7 +656,7 @@ function win(sup){
   setTimeout(()=>{if(st===me)endSet('won')},sup?4600:3600);
 }
 function endSet(why){
-  if(!st||st.ended)return;st.ended=st.over=true;const V=Fight.thief,CL=Fight.climb;if(st.reps>0&&!CL)turn=!V;if(CL){rainOff();humOff();$('#battle').classList.remove('film')}M.mode='none';simQ.length=0;clearInterval(cdIv);heart();if(st.cur)stopSnd(st.cur.grind);
+  if(!st||st.ended)return;st.ended=st.over=true;const V=Fight.thief,CL=Fight.climb,EL=Fight.bot;if(st.reps>0&&!CL&&!EL)turn=!V;if(CL||EL){rainOff();humOff();$('#battle').classList.remove('film')}M.mode='none';simQ.length=0;clearInterval(cdIv);heart();if(st.cur)stopSnd(st.cur.grind);
   if(st.cur&&st.cur.attacked&&!st.log.includes(st.cur))st.log.push(st.cur);
   // п. 4.8: подход брошен, враг жив → кто сильнее потрёпан: он уходит или добивает тебя
   if((why==='left'||why==='stop')&&st.reps>0&&st.hp>0)why=CL?'fled':st.php>=st.hp/st.hpMax*100?'fled':'killed';
@@ -660,21 +665,23 @@ function endSet(why){
   if(V)Object.assign(T_,LANG==='ru'?{fled:'Воришка удрал',left:'Воришка удрал'}:{fled:'The thief got away',left:'The thief got away'}),Object.assign(X_,LANG==='ru'?{won:'Мешок пуст, Воришка удрал на '+st.reps+'-м повторе.',fled:'Мешок ещё не пуст. Ещё встретитесь.',left:'Он убежал в туман.'}:{won:'The sack is empty. He ran on rep '+st.reps+'.',fled:'His sack isn\'t empty yet. You\'ll meet again.',left:'He ran off into the fog.'});
   if(CL)Object.assign(T_,LANG==='ru'?{won:'Крыша!',lost:'Руки не выдержали',fled:'Передышка',left:'Передышка'}:{won:'The roof!',lost:'Your grip gave out',fled:'Catching breath',left:'Catching breath'}),Object.assign(X_,LANG==='ru'?{won:'Ты наверху. Последнее подтягивание — '+st.reps+'-е.',lost:'Слишком много срывов. Отдышись и лезь дальше, опускайся медленнее.',fled:'Он держится за лестницу и переводит дух. До крыши ещё лезть.',left:'Он держится за лестницу и переводит дух.'}:{won:'You made it up on pull-up '+st.reps+'.',lost:'Too many slips. Catch your breath, then lower yourself slower.',fled:'He holds on to the ladder and catches his breath. The roof is still ahead.',left:'He holds on to the ladder and catches his breath.'});
   if(Fight.car)Object.assign(T_,LANG==='ru'?{won:'Воришка свободен!',lost:'Руки не выдержали',fled:'Передышка',left:'Передышка'}:{won:'The thief is free!',lost:'Your grip gave out',fled:'Catching breath',left:'Catching breath'}),Object.assign(X_,LANG==='ru'?{won:'Ты поднял машину целиком на '+st.reps+'-м повторе, Спарк его вытащил.',lost:'Машина падала слишком часто. Отдышись и опускай медленнее.',fled:'Машина пока стоит. Воришка ещё под ней.',left:'Машина пока стоит. Воришка ещё под ней.'}:{won:'You lifted the whole car on rep '+st.reps+' and Spark pulled him out.',lost:'The car dropped too often. Catch your breath and lower it slower.',fled:'The car is resting. The thief is still under it.',left:'The car is resting. The thief is still under it.'});
+  if(EL)Object.assign(T_,LANG==='ru'?{fled:'Он остался на крыше',left:'Он остался на крыше'}:{fled:'He stayed on the roof',left:'He stayed on the roof'}),Object.assign(X_,LANG==='ru'?{won:'Электрик обесточен на '+st.reps+'-м повторе.',lost:'Разряд проходил слишком часто. Опускай вес медленнее.',fled:'Он снова взялся за свои провода. Ещё встретитесь.',killed:'Ты опустил оружие, и разряд достал тебя.',left:'Он снова взялся за свои провода.'}:{won:'The electrician powered down on rep '+st.reps+'.',lost:'The current got through too often. Lower the weight slower.',fled:'He went back to his wires. You\'ll meet again.',killed:'You lowered your weapon, and the current got you.',left:'He went back to his wires.'});
   const T=T_[why],X=X_[why];
-  if(!CL)({lost:()=>snd('player_down',{delay:.7}),fled:()=>V||snd('enemy_retreat'),left:()=>V||snd('enemy_retreat'),
+  if(!CL)({lost:()=>snd('player_down',{delay:.7}),fled:()=>V||EL||snd('enemy_retreat'),left:()=>V||EL||snd('enemy_retreat'),
     killed:()=>{if(V){snd('vor_slam',{delay:.68});snd('done_hurt',{delay:.8});snd('player_down',{delay:1.15});return}snd('player_hit_heavy');snd('done_hurt',{delay:.2});snd('player_down',{delay:.6})}})[why]?.();
   if(CL)say(T,true);else if(V&&(why==='fled'||why==='left'))say(L('Удрал с мешком! Ещё встретимся.','He got away with the sack! We\'ll meet again.'),true); // записанная фраза «хромает» только про охранника
+  else if(EL&&(why==='fled'||why==='left'))say(T+'.',true);
   else if(why==='fled'||why==='left')line('fled',3,L('Ушёл… хромает. Ещё встретимся.','He\'s gone… limping. We\'ll meet again.'),.8,true);
   else if(why!=='won')say(T+'. '+X,true);
   // двойное дно (п. 7.5): после побега/добивания не объясняем словами, почему
-  $('#again').textContent=Fight.car?L('Поднять ещё раз','Lift again'):CL?L('Лезть ещё раз','Climb again'):BATTLE.vor&&(turn||!BATTLE.grd)?L('Следующий бой: Воришка','Next battle: the Thief'):L('Следующий бой: Охранник 07','Next battle: Guard 07');$('#endTitle').textContent=T;$('#endText').textContent=X+(why==='won'?'':doneTxt(st.reps));
+  $('#again').textContent=Fight.car?L('Поднять ещё раз','Lift again'):CL?L('Лезть ещё раз','Climb again'):EL?L('В бой ещё раз','Fight again'):BATTLE.vor&&(turn||!BATTLE.grd)?L('Следующий бой: Воришка','Next battle: the Thief'):L('Следующий бой: Охранник 07','Next battle: Guard 07');$('#endTitle').textContent=T;$('#endText').textContent=X+(why==='won'?'':doneTxt(st.reps));
   $('#saveRec').textContent=L('Сохранить запись датчика в файл','Save sensor recording to a file');st.fix=0;$('#doneV').textContent=st.reps;const lr=st.log.filter(c=>c.full&&c.n>1).pop();$('#lastV').textContent=lr?L('Последний повтор: ','Last rep: ')+Math.round(100-100*lr.loss)+L('% от лучшей скорости подхода','% of the best speed in the set'):'';
   const rows=st.log.map((c,i)=>`<tr><td>${i+1}</td><td>${(c.con||0).toFixed(1)}</td><td>${(c.hold||0).toFixed(1)}</td><td>${c.ecc!=null?c.ecc.toFixed(1):'–'}</td><td>${Math.round((c.amp||0)*100)}</td><td>${(c.peak||0).toFixed(2)}</td><td>${Math.round((c.loss||0)*100)}%</td><td>${c.dmg||0}</td></tr>`).join('');
   $('#tbl').innerHTML=(LANG==='ru'?'<tr><th>#</th><th>подъём, с</th><th>пауза, с</th><th>негатив, с</th><th>ампл., см</th><th>пик, м/с</th><th>падение</th><th>урон</th></tr>':'<tr><th>#</th><th>pull, s</th><th>pause, s</th><th>lowering, s</th><th>range, cm</th><th>peak, m/s</th><th>loss</th><th>damage</th></tr>')+rows;
-  const tt=x=>x==null?null:r2(x-st.t0),log={v:2,when:new Date().toString(),ua:navigator.userAgent,fps:Fight.fps,sim:M.sim,foe:Fight.car?'car':CL?'climb':V?'thief':'guard',ex:S.ex,rel:S.rel,src:S.src,place:S.place,target:st.plan,done:st.reps,fix:0,result:why,cal:st.cal||[],res:st.res||[],reps:st.log.map(c=>({con:r2(c.con||0),hold:r2(c.hold||0),ecc:c.ecc!=null?r2(c.ecc):null,amp:r2(c.amp||0),peak:r2(c.peak||0),loss:r2(c.loss||0),dmg:c.dmg||0,miss:!!c.miss,hits:c.hits,hurt:!!c.hurt,pRel:r2(c.pRel||0),t:[c.tUp,c.tRel,c.tHit,c.tTop,c.tDown,c.tEnd].map(tt)})),raw:st.raw};
+  const tt=x=>x==null?null:r2(x-st.t0),log={v:2,when:new Date().toString(),ua:navigator.userAgent,fps:Fight.fps,sim:M.sim,foe:Fight.car?'car':CL?'climb':EL?'bot':V?'thief':'guard',ex:S.ex,rel:S.rel,src:S.src,place:S.place,target:st.plan,done:st.reps,fix:0,result:why,cal:st.cal||[],res:st.res||[],reps:st.log.map(c=>({con:r2(c.con||0),hold:r2(c.hold||0),ecc:c.ecc!=null?r2(c.ecc):null,amp:r2(c.amp||0),peak:r2(c.peak||0),loss:r2(c.loss||0),dmg:c.dmg||0,miss:!!c.miss,hits:c.hits,hurt:!!c.hurt,pRel:r2(c.pRel||0),t:[c.tUp,c.tRel,c.tHit,c.tTop,c.tDown,c.tEnd].map(tt)})),raw:st.raw};
   $('#logBox').value=JSON.stringify(log);st.end={log,why,T,X:$('#endText').textContent,won:T_.won,no:T_.fled};
   // сначала видно, чем кончилось (улетел или ударил), потом итоги
-  if(!M.sim&&st.reps>0)dayAdd(CL?PLACE:V?'thief':'guard',S.ex);
+  if(!M.sim&&st.reps>0)dayAdd(CL||EL?PLACE:V?'thief':'guard',S.ex);
   const me=st;if(why==='fled'||why==='left')Fight.away();else if(why==='killed')Fight.punish();
   setTimeout(()=>{if(st===me){show('end');restTimer(120)}},V&&(why==='fled'||why==='left')?2600:V&&why==='killed'?1900:['fled','left','lost','killed'].includes(why)?1400:0);
 }
@@ -690,7 +697,7 @@ const goalOf=ex=>cl(Math.round(+ls('ironGoal_'+ex,ex==='pull'?10:12))||12,2,30),
 function setGoal(n){S.target=cl(n,2,30);try{localStorage.setItem('ironGoal_'+S.ex,S.target)}catch(e){}showGoal()}
 document.querySelectorAll('[data-goal]').forEach(b=>b.addEventListener('click',()=>setGoal(S.target+ +b.dataset.goal)));
 document.querySelectorAll('[data-fix]').forEach(b=>b.addEventListener('click',()=>fixReps(+b.dataset.fix)));
-function restTimer(s){clearInterval(restIv);let left=s;const f=()=>{const x=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');$('#timer').textContent=x;$('#restC').hidden=left<=0;$('#restC').textContent=L('отдых ','rest ')+x;if(left<=0){clearInterval(restIv);if(has('rest_end'))snd('rest_end');else beep(660,.4,'triangle',.4);if(Fight.car)say(L('Отдохнул? Он ещё под машиной.','Rested? He\'s still under the car.'),true);else if(Fight.climb)say(L('Отдохнул? Лезем дальше.','Rested? Keep climbing.'),true);else line('rest_end',3,L('Слышишь шаги? Он вернулся.','Hear those footsteps? He\'s back!'),1,true)}left--};f();restIv=setInterval(f,1000)}
+function restTimer(s){clearInterval(restIv);let left=s;const f=()=>{const x=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');$('#timer').textContent=x;$('#restC').hidden=left<=0;$('#restC').textContent=L('отдых ','rest ')+x;if(left<=0){clearInterval(restIv);if(has('rest_end'))snd('rest_end');else beep(660,.4,'triangle',.4);if(Fight.car)say(L('Отдохнул? Он ещё под машиной.','Rested? He\'s still under the car.'),true);else if(Fight.climb)say(L('Отдохнул? Лезем дальше.','Rested? Keep climbing.'),true);else if(Fight.bot)say(L('Отдохнул? Он ещё на крыше.','Rested? He\'s still up on the roof.'),true);else line('rest_end',3,L('Слышишь шаги? Он вернулся.','Hear those footsteps? He\'s back!'),1,true)}left--};f();restIv=setInterval(f,1000)}
 
 /* ---- график скорости ---- */
 const spark=[];
@@ -771,7 +778,7 @@ async function start(demo){
   try{if(typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission){const r=await DeviceMotionEvent.requestPermission();if(r!=='granted')throw 0}}catch(e){}
   window.addEventListener('devicemotion',onPhone);gotMotion=false;M.lastT=0;bleCut=false;bleQ.length=0;bleRec=S.src==='ble'&&!demo?{t0:performance.now()/1000,data:[],n:new IronSensor.Reps()}:null;
   clearInterval(restIv);$('#restC').hidden=true;if(Fight===BATTLE){PLACE=BATTLE.vor&&(turn||!BATTLE.grd)?'thief':'guard'}getBin.go(PLACE);M.sim=demo;M.demo=demo;M.recal=0;show('battle');newBattle();
-  if(Fight.climb){loadSnd(Fight.car?SNDK:SNDC);rainOn()}
+  if(Fight.climb){loadSnd(Fight.car?SNDK:SNDC);rainOn()}else if(Fight.bot){loadSnd(SNDB);rainOn()}
   if(!demo)return calibrate(fromTop()?PREP_TOP:Fight.climb&&!Fight.car?PREP_PULL:PREP);
   M.mode='run';setPhase('ТЯНИ','ph-rest');const n=S.target,amp=REF[S.ex]; // показ: подход с растущей усталостью, на 5-м повторе вес брошен
   for(let i=0;i<n;i++)simRep({con:.95+(i/(n-1))**2.2,hold:i%4===2?1.2:.3,ecc:i===4?.6:2.6,amp});
@@ -784,12 +791,13 @@ let hum=null;const humOff=()=>{if(hum){const h=hum;hum=null;try{h.g.gain.setTarg
 function humSet(k){if(k<0||!st||st.over)return humOff();if(!hum){if(!ac||!has('car_hum'))return;const s=ac.createBufferSource(),g=ac.createGain();s.buffer=BUF.car_hum[0];s.loop=true;g.gain.value=0;s.connect(g).connect(sfxBus);s.start();hum={s,g}}const t=ac.currentTime;hum.g.gain.setTargetAtTime(.35+.45*k,t,.15);hum.s.playbackRate.setTargetAtTime(1+.2*k,t,.15)}
 Car.init({M,st:view,on:()=>Fight===Car,get rel(){return S.rel},impact:w=>attack(st.rep,w||(st.rep&&st.rep.weak)),hurt:broken,cue:(n,delay=0,gain=1)=>snd(n,{delay,gain}),hum:humSet,film(){$('#battle').classList.add('film');rainOff();humOff();snd('car_final',{bus:sfxBus})}});
 Climb.init({M,st:view,on:()=>Fight===Climb,get rel(){return S.rel},impact:w=>attack(st.rep,w||(st.rep&&st.rep.weak)),hurt:broken,cue:(n,delay=0,gain=1)=>snd(n,{delay,gain}),film(){$('#battle').classList.add('film');rainOff();snd('climb_final',{bus:sfxBus})}});
+Bot.init({M,st:view,on:()=>Fight===Bot,get rel(){return S.rel},impact:w=>attack(st.rep,w||(st.rep&&st.rep.weak)),block:shieldHit,hurt:broken,cue:(n,delay=0,gain=1)=>snd(n,{delay,gain})});
 Fight.init({M,st:view,get rel(){return S.rel},impact:w=>attack(st.rep,w||(st.rep&&st.rep.weak)),block:shieldHit,hurt:broken,land:()=>sfx.win(),cue:(n,delay=0,gain=1)=>snd(n,{delay,gain})});
-const GO=$('#go'),goTxt=()=>Fight.car?L('Поднять','Lift'):Fight.climb?L('Лезть','Climb'):L('В бой','Fight'),pickScene=()=>{Fight={pull:Climb,dead:Car,rdl:Car}[$('#ex').value]||BATTLE;$('#pullTip').hidden=Fight!==Climb;$('#deadTip').hidden=$('#ex').value!=='dead';$('#rdlTip').hidden=$('#ex').value!=='rdl';$('#howFight').hidden=!!Fight.climb},sceneOK=()=>Fight.ready&&(Fight!==BATTLE||(PLACE==='thief'?BATTLE.vor:BATTLE.grd)),loadFight=()=>{pickScene();getBin.go(PLACE);const F=Fight,P=PLACE,same=()=>F===Fight&&P===PLACE,pr=p=>{if(!same())return;GO.disabled=p<1;GO.textContent=p<1?L('Загрузка ','Loading ')+Math.round(p*100)+'%':goTxt()};if(sceneOK()){pr(1);return Promise.resolve()}
+const GO=$('#go'),goTxt=()=>Fight.car?L('Поднять','Lift'):Fight.climb?L('Лезть','Climb'):L('В бой','Fight'),pickScene=()=>{Fight={pull:Climb,dead:Car,rdl:Car}[$('#ex').value]||(PLACE==='bot'?Bot:BATTLE);$('#pullTip').hidden=Fight!==Climb;$('#deadTip').hidden=$('#ex').value!=='dead';$('#rdlTip').hidden=$('#ex').value!=='rdl';$('#howFight').hidden=!!Fight.climb},sceneOK=()=>Fight.ready&&(Fight!==BATTLE||(PLACE==='thief'?BATTLE.vor:BATTLE.grd)),loadFight=()=>{pickScene();getBin.go(PLACE);const F=Fight,P=PLACE,same=()=>F===Fight&&P===PLACE,pr=p=>{if(!same())return;GO.disabled=p<1;GO.textContent=p<1?L('Загрузка ','Loading ')+Math.round(p*100)+'%':goTxt()};if(sceneOK()){pr(1);return Promise.resolve()}
   const sh=()=>pr(F===BATTLE?BATTLE.prog(P==='thief'):Math.min(.99,F.pct||0)),iv=setInterval(()=>{if(!same()||sceneOK())return clearInterval(iv);sh()},250);sh(); // ход загрузки виден и тогда, когда её начало другое место
   return (F.ready?Promise.resolve():F.load(p=>{F.pct=p})).then(async()=>{while(same()&&!sceneOK()){await new Promise(r=>setTimeout(r,200))}if(same())pr(1)}).catch(e=>{clearInterval(iv);if(same()){GO.disabled=false;GO.textContent=L('Повторить загрузку','Retry loading');$('#startErr').textContent=L('Картинки не загрузились. Проверь интернет и нажми ещё раз.','Graphics failed to load. Check the connection and try again.')}throw e})};
 /* ---- меню: куда идём и чем занимаемся. Порядок свободный: тренажёр может быть занят (Дима, 01.01) ---- */
-const PL={guard:['Охранник 07','Guard 07'],thief:['Воришка','The Thief'],roof:['Крыша','The Roof'],car:['Машина','The Car']},PEX={guard:['face','tri','delt','lat'],roof:['pull'],car:['dead','rdl']};PEX.thief=PEX.guard;
+const PL={guard:['Охранник 07','Guard 07'],thief:['Воришка','The Thief'],roof:['Крыша','The Roof'],bot:['Электрик','The Electrician'],car:['Машина','The Car']},PEX={guard:['face','tri','delt','lat'],roof:['pull'],car:['dead','rdl']};PEX.thief=PEX.bot=PEX.guard;
 const EXN={face:['Лицевая тяга','Face pull'],tri:['Трицепс на блоке','Triceps pushdown'],delt:['Средняя дельта на блоке','Side delt raise'],lat:['Тяга верхнего блока','Lat pulldown'],pull:['Подтягивания','Pull-ups'],dead:['Становая тяга','Deadlift','Штанга, старт с пола','Barbell, starts from the floor'],rdl:['Румынская тяга','Romanian deadlift','Гантели, старт стоя: первое опускание не считается','Dumbbells, starts standing: the first way down doesn\'t count']};
 const today=()=>{const n=new Date();return n.getFullYear()+'-'+(n.getMonth()+1)+'-'+n.getDate()};
 function day(){try{const d=JSON.parse(ls('ironDay','{}'));if(d.d===today())return d}catch(e){}return{d:today(),p:{},x:{}}}
@@ -820,9 +828,9 @@ const f=n=>{if(SCR!=='title'||document.hidden||calm){setTimeout(()=>requestAnima
   while(D.length<130)D.push({x:Math.random()*1.2,y:Math.random(),z:.35+Math.random()*.65});g.setTransform(k,0,0,k,0,0);g.clearRect(0,0,W,H);g.strokeStyle='#bfe0f2';
   for(const p of D){p.y+=dt*(1.1+p.z);p.x-=dt*.07*p.z;if(p.y>1.05){p.y=-.06;p.x=Math.random()*1.2}const l=26*p.z;g.globalAlpha=.07+.2*p.z*p.z;g.lineWidth=.6+.8*p.z;g.beginPath();g.moveTo(p.x*W,p.y*H);g.lineTo(p.x*W-l*.05,p.y*H+l);g.stroke()}g.globalAlpha=1};if(!INFRAME||1)requestAnimationFrame(f)}
 $('#count').checked=COUNT;$('#count').addEventListener('change',e=>{COUNT=e.target.checked;try{localStorage.setItem('ironCount',COUNT?'1':'0')}catch(_){}if(COUNT&&ac)loadCount()});
-$('#ex').addEventListener('change',()=>{S.ex=$('#ex').value;{const own=Object.keys(PEX).find(k=>PEX[k].includes(S.ex));if(!PEX[PLACE].includes(S.ex))PLACE=own;try{localStorage.setItem('ironEx_'+PLACE,S.ex)}catch(e){}}drawMenu();S.target=goalOf(S.ex);showGoal();loadFight().catch(()=>{});if(ac&&S.ex==='pull')loadSnd(SNDC);if(ac&&isCar())loadSnd(SNDK)});
+$('#ex').addEventListener('change',()=>{S.ex=$('#ex').value;{const own=Object.keys(PEX).find(k=>PEX[k].includes(S.ex));if(!PEX[PLACE].includes(S.ex))PLACE=own;try{localStorage.setItem('ironEx_'+PLACE,S.ex)}catch(e){}}drawMenu();S.target=goalOf(S.ex);showGoal();loadFight().catch(()=>{});if(ac&&S.ex==='pull')loadSnd(SNDC);if(ac&&isCar())loadSnd(SNDK);if(ac&&PLACE==='bot')loadSnd(SNDB)});
 if(location.hash==='#climb')$('#ex').value='pull';if(location.hash==='#car')$('#ex').value='dead';if(location.hash==='#rdl')$('#ex').value='rdl'; // #climb в адресе — сразу подъём
-if(/^#(climb|car|rdl|vor)$/.test(location.hash))PLACE={'#climb':'roof','#vor':'thief'}[location.hash]||'car';else{const p=ls('ironPlace','guard');if(PL[p]){PLACE=p;turn=p==='thief';const x=ls('ironEx_'+p,'');$('#ex').value=PEX[p].includes(x)?x:PEX[p][0]}}
+if(/^#(climb|car|rdl|vor|bot)$/.test(location.hash))PLACE={'#climb':'roof','#vor':'thief','#bot':'bot'}[location.hash]||'car';else{const p=ls('ironPlace','guard');if(PL[p]){PLACE=p;turn=p==='thief';const x=ls('ironEx_'+p,'');$('#ex').value=PEX[p].includes(x)?x:PEX[p][0]}}
 S.ex=$('#ex').value;S.target=goalOf(S.ex);showGoal();
 loadFight().catch(()=>{});
 GO.addEventListener('click',()=>start(false));$('#demo').addEventListener('click',()=>start(true));
@@ -830,7 +838,7 @@ $('#stop').addEventListener('click',()=>{clearInterval(cdIv);M.mode='none';endSe
 $('#recal').addEventListener('click',()=>{if(!st||st.over||M.sim)return;M.recal=1;st.phase='rest';st.cur=null;calibrate(3)});
 $('#again').addEventListener('click',()=>start(!!M.demo));
 $('#copy').addEventListener('click',async()=>{const t=$('#logBox');try{await navigator.clipboard.writeText(t.value);$('#copy').textContent=L('Скопировано','Copied')}catch(e){t.select();$('#copy').textContent=L('Выдели и скопируй вручную','Select and copy manually')}});
-setSrc(ls('ironSrc','phone'));if(INFRAME)$('#srcBtn').hidden=$('#srcBtn2').hidden=true;show(/^#(climb|car|rdl|vor)$/.test(location.hash)?'start':'title');
+setSrc(ls('ironSrc','phone'));if(INFRAME)$('#srcBtn').hidden=$('#srcBtn2').hidden=true;show(/^#(climb|car|rdl|vor|bot)$/.test(location.hash)?'start':'title');
 window.__iron={PROF,ble,get bleK(){return bleK},get scene(){return Fight},M,S,get st(){return st},feed,simQ,simRep,newBattle,onMotion,show,go,goPlace,get screen(){return SCR},get place(){return PLACE}}; // для проверок
 try{initAudio()}catch(e){} // грузим звуки заранее; играть начнут после первого нажатия
 setVol(VOL,MUTED);
