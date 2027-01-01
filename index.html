@@ -248,8 +248,8 @@ body.s-title #restC,body.s-battle #restC,body.s-end #restC{display:none}.timer{f
 
 </div>
 <script src="sensor.js?v=dd4351ed"></script>
-<script src="load.js?v=4f011d01"></script>
-<script src="fight.js?v=f33dabf4"></script>
+<script src="load.js?v=45a2ff99"></script>
+<script src="fight.js?v=f87f9b6a"></script>
 <script src="car.js?v=802bf4d7"></script>
 <script src="climb.js?v=592b890a"></script>
 <script>
@@ -272,6 +272,12 @@ const SND={hammer_hit:8,hammer_heavy:4,hammer_crit:4,hammer_glance:4,hammer_grin
   vor_shield:4,vor_body:3,vor_ground:4,vor_burst:4,vor_rummage:4,vor_ouch:4,vor_scared:4,vor_giggle:4,vor_jump:2,vor_slam:4,vor_runwin:1,vor_runfog:1};
 const SNDC={climb_creak:3,climb_strain:4,climb_hand:3,climb_step:3,climb_snap:4,climb_jerk:3,climb_debris:2,climb_thunder:3,climb_final:1,climb_rain:1},SNDK={climb_strain:4,climb_thunder:3,climb_rain:1,car_creak:3,car_step:3,car_down:3,car_drop:2,car_rope:2,car_final:1,car_hum:1}; // звуки подъёма: грузим, только когда он выбран
 const LOOPS={hammer_grind:1,heartbeat:1,climb_rain:1,car_hum:1}; // петли в wav: mp3 даёт щелчок на стыке
+/* звуки ждут, пока скачаются картинки для старта: вместе они весят больше картинок и отбирали у них интернет (план 9.32).
+   late: 0 — нужное сразу, 1 — тяжёлые петли, 2 — голос на другом языке (1 и 2 идут по одному, чтобы не обгонять кадры). Картинки не грузятся дольше 25 с — звуки идут всё равно */
+const SQ=[];let sAct=0,sWait=performance.now();
+const sndGet=(u,late=0)=>new Promise((ok,no)=>SQ.push({u,late,ok,no}));
+setInterval(()=>{const n=performance.now();if(!SQ.length||sceneOK())sWait=n;else if(n-sWait<25000)return;
+  while(sAct<6&&SQ.length){let i=0;for(let k=1;k<SQ.length;k++)if(SQ[k].late<SQ[i].late)i=k;if(SQ[i].late&&sAct)break;const q=SQ.splice(i,1)[0];sAct++;fetch(q.u).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(q.ok,q.no).finally(()=>sAct--)}},120);
 const BUF={};let master=null,hb=null;
 /* ---- микшер, как в кино: голос главный. Шины: эффекты и голос отдельно.
    Пока Спарк говорит, эффекты тише на 6 дБ и из них вырезана «полоса голоса» (около 2,5 кГц) — слова слышно сквозь удары.
@@ -291,13 +297,13 @@ function initAudio(){
   ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=gainOf();master.connect(ac.destination);
   sfxBus=ac.createGain();duckEQ=ac.createBiquadFilter();duckEQ.type='peaking';duckEQ.frequency.value=2500;duckEQ.Q.value=.8;duckEQ.gain.value=0;
   sfxBus.connect(duckEQ).connect(master);voxBus=ac.createGain();voxBus.gain.value=1.2;voxBus.connect(master);
-  for(const L of ['en','ru'])for(const n of VOX){const k='vox_'+L+'_'+n;BUF[k]=[];for(let i=1;i<=(VOXN[n]||1);i++)fetch('audio/vox/spark_'+(L==='ru'?'ru_':'')+n+'_0'+i+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>ac.decodeAudioData(b)).then(d=>{d.vi=i-1;BUF[k].push(d)}).catch(()=>{})}
+  for(const L of ['en','ru'])for(const n of VOX){const k='vox_'+L+'_'+n;BUF[k]=[];for(let i=1;i<=(VOXN[n]||1);i++)sndGet('audio/vox/spark_'+(L==='ru'?'ru_':'')+n+'_0'+i+'.mp3',L===LANG?0:2).then(b=>ac.decodeAudioData(b)).then(d=>{d.vi=i-1;BUF[k].push(d)}).catch(()=>{})}
   if(COUNT)loadCount();
   loadSnd(SND);if(S.ex==='pull')loadSnd(SNDC);if(isCar())loadSnd(SNDK);
 }
 function loadSnd(list){
   for(const [n,c] of Object.entries(list)){if(BUF[n])continue;BUF[n]=[];for(let i=1;i<=c;i++)
-    fetch('audio/game/'+n+'_0'+i+(LOOPS[n]?'.wav':'.mp3')).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>ac.decodeAudioData(b)).then(d=>BUF[n].push(d)).catch(()=>{})}
+    sndGet('audio/game/'+n+'_0'+i+(LOOPS[n]?'.wav':'.mp3'),LOOPS[n]&&list===SND?1:0).then(b=>ac.decodeAudioData(b)).then(d=>BUF[n].push(d)).catch(()=>{})}
 }
 const has=n=>BUF[n]&&BUF[n].length>0;
 function snd(n,o={}){
@@ -319,7 +325,7 @@ function vox(n,prio,delay=0){
   const s=snd(k,{bus:voxBus,delay});voxI=s.buffer.vi||0;voxNow=s;voxPrio=prio;duck(true,delay);
   s.addEventListener('ended',()=>{if(voxNow===s){voxNow=null;voxPrio=0;duck(false)}});return true;
 }
-function loadCount(){for(const L of ['en','ru'])for(let i=1;i<=20;i++){const k='vox_'+L+'_n'+i;if(BUF[k])continue;BUF[k]=[];fetch('audio/vox/spark_'+(L==='ru'?'ru_':'')+'n'+String(i).padStart(2,'0')+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>ac.decodeAudioData(b)).then(d=>{BUF[k]=[d]}).catch(()=>{delete BUF[k]})}}
+function loadCount(){for(const L of ['en','ru'])for(let i=1;i<=20;i++){const k='vox_'+L+'_n'+i;if(BUF[k])continue;BUF[k]=[];sndGet('audio/vox/spark_'+(L==='ru'?'ru_':'')+'n'+String(i).padStart(2,'0')+'.mp3',L===LANG?0:2).then(b=>ac.decodeAudioData(b)).then(d=>{BUF[k]=[d]}).catch(()=>{delete BUF[k]})}}
 // счёт повторов записанным голосом Спарка: включается на первом экране, выбор запоминается (Дима, 28.12). Цифра важнее других фраз, и её не перебивают
 let voxNum=false,COUNT=ls('ironCount','1')==='1';
 function countRep(n,delay){const k='vox_'+LANG+'_n'+n;if(!COUNT||!ac||!S.voice||MUTED||VOL==0||!has(k))return false;
@@ -661,7 +667,7 @@ function endSet(why){
   else if(why==='fled'||why==='left')line('fled',3,L('Ушёл… хромает. Ещё встретимся.','He\'s gone… limping. We\'ll meet again.'),.8,true);
   else if(why!=='won')say(T+'. '+X,true);
   // двойное дно (п. 7.5): после побега/добивания не объясняем словами, почему
-  $('#again').textContent=Fight.car?L('Поднять ещё раз','Lift again'):CL?L('Лезть ещё раз','Climb again'):turn&&BATTLE.vor?L('Следующий бой: Воришка','Next battle: the Thief'):L('Следующий бой: Охранник 07','Next battle: Guard 07');$('#endTitle').textContent=T;$('#endText').textContent=X+(why==='won'?'':doneTxt(st.reps));
+  $('#again').textContent=Fight.car?L('Поднять ещё раз','Lift again'):CL?L('Лезть ещё раз','Climb again'):BATTLE.vor&&(turn||!BATTLE.grd)?L('Следующий бой: Воришка','Next battle: the Thief'):L('Следующий бой: Охранник 07','Next battle: Guard 07');$('#endTitle').textContent=T;$('#endText').textContent=X+(why==='won'?'':doneTxt(st.reps));
   $('#saveRec').textContent=L('Сохранить запись датчика в файл','Save sensor recording to a file');st.fix=0;$('#doneV').textContent=st.reps;const lr=st.log.filter(c=>c.full&&c.n>1).pop();$('#lastV').textContent=lr?L('Последний повтор: ','Last rep: ')+Math.round(100-100*lr.loss)+L('% от лучшей скорости подхода','% of the best speed in the set'):'';
   const rows=st.log.map((c,i)=>`<tr><td>${i+1}</td><td>${(c.con||0).toFixed(1)}</td><td>${(c.hold||0).toFixed(1)}</td><td>${c.ecc!=null?c.ecc.toFixed(1):'–'}</td><td>${Math.round((c.amp||0)*100)}</td><td>${(c.peak||0).toFixed(2)}</td><td>${Math.round((c.loss||0)*100)}%</td><td>${c.dmg||0}</td></tr>`).join('');
   $('#tbl').innerHTML=(LANG==='ru'?'<tr><th>#</th><th>подъём, с</th><th>пауза, с</th><th>негатив, с</th><th>ампл., см</th><th>пик, м/с</th><th>падение</th><th>урон</th></tr>':'<tr><th>#</th><th>pull, s</th><th>pause, s</th><th>lowering, s</th><th>range, cm</th><th>peak, m/s</th><th>loss</th><th>damage</th></tr>')+rows;
@@ -764,7 +770,7 @@ async function start(demo){
   try{wake=await navigator.wakeLock?.request('screen')}catch(e){}
   try{if(typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission){const r=await DeviceMotionEvent.requestPermission();if(r!=='granted')throw 0}}catch(e){}
   window.addEventListener('devicemotion',onPhone);gotMotion=false;M.lastT=0;bleCut=false;bleQ.length=0;bleRec=S.src==='ble'&&!demo?{t0:performance.now()/1000,data:[],n:new IronSensor.Reps()}:null;
-  clearInterval(restIv);$('#restC').hidden=true;if(Fight===BATTLE){PLACE=turn&&BATTLE.vor?'thief':'guard'}getBin.go(PLACE);M.sim=demo;M.demo=demo;M.recal=0;show('battle');newBattle();
+  clearInterval(restIv);$('#restC').hidden=true;if(Fight===BATTLE){PLACE=BATTLE.vor&&(turn||!BATTLE.grd)?'thief':'guard'}getBin.go(PLACE);M.sim=demo;M.demo=demo;M.recal=0;show('battle');newBattle();
   if(Fight.climb){loadSnd(Fight.car?SNDK:SNDC);rainOn()}
   if(!demo)return calibrate(fromTop()?PREP_TOP:Fight.climb&&!Fight.car?PREP_PULL:PREP);
   M.mode='run';setPhase('ТЯНИ','ph-rest');const n=S.target,amp=REF[S.ex]; // показ: подход с растущей усталостью, на 5-м повторе вес брошен
@@ -779,9 +785,9 @@ function humSet(k){if(k<0||!st||st.over)return humOff();if(!hum){if(!ac||!has('c
 Car.init({M,st:view,on:()=>Fight===Car,get rel(){return S.rel},impact:w=>attack(st.rep,w||(st.rep&&st.rep.weak)),hurt:broken,cue:(n,delay=0,gain=1)=>snd(n,{delay,gain}),hum:humSet,film(){$('#battle').classList.add('film');rainOff();humOff();snd('car_final',{bus:sfxBus})}});
 Climb.init({M,st:view,on:()=>Fight===Climb,get rel(){return S.rel},impact:w=>attack(st.rep,w||(st.rep&&st.rep.weak)),hurt:broken,cue:(n,delay=0,gain=1)=>snd(n,{delay,gain}),film(){$('#battle').classList.add('film');rainOff();snd('climb_final',{bus:sfxBus})}});
 Fight.init({M,st:view,get rel(){return S.rel},impact:w=>attack(st.rep,w||(st.rep&&st.rep.weak)),block:shieldHit,hurt:broken,land:()=>sfx.win(),cue:(n,delay=0,gain=1)=>snd(n,{delay,gain})});
-const GO=$('#go'),goTxt=()=>Fight.car?L('Поднять','Lift'):Fight.climb?L('Лезть','Climb'):L('В бой','Fight'),pickScene=()=>{Fight={pull:Climb,dead:Car,rdl:Car}[$('#ex').value]||BATTLE;$('#pullTip').hidden=Fight!==Climb;$('#deadTip').hidden=$('#ex').value!=='dead';$('#rdlTip').hidden=$('#ex').value!=='rdl';$('#howFight').hidden=!!Fight.climb},sceneOK=()=>Fight.ready&&(PLACE!=='thief'||Fight!==BATTLE||BATTLE.vor),loadFight=()=>{pickScene();getBin.go(PLACE);const F=Fight,P=PLACE,same=()=>F===Fight&&P===PLACE,part=P==='thief'?.6:1,pr=p=>{if(!same())return;GO.disabled=p<1;GO.textContent=p<1?L('Загрузка ','Loading ')+Math.round(p*100)+'%':goTxt()};if(sceneOK()){pr(1);return Promise.resolve()}
-  F.pct=F.pct||0;const iv=setInterval(()=>{if(!same()||sceneOK())return clearInterval(iv);if(!F.ready)pr(Math.min(.99,F.pct*part))},250);if(!F.ready)pr(Math.min(.99,F.pct*part)); // ход загрузки виден и тогда, когда её начало другое место
-  return (F.ready?Promise.resolve():F.load(p=>{F.pct=p})).then(async()=>{while(same()&&!sceneOK()){pr(.6+.39*BATTLE.vorP);await new Promise(r=>setTimeout(r,200))}if(same())pr(1)}).catch(e=>{clearInterval(iv);if(same()){GO.disabled=false;GO.textContent=L('Повторить загрузку','Retry loading');$('#startErr').textContent=L('Картинки не загрузились. Проверь интернет и нажми ещё раз.','Graphics failed to load. Check the connection and try again.')}throw e})};
+const GO=$('#go'),goTxt=()=>Fight.car?L('Поднять','Lift'):Fight.climb?L('Лезть','Climb'):L('В бой','Fight'),pickScene=()=>{Fight={pull:Climb,dead:Car,rdl:Car}[$('#ex').value]||BATTLE;$('#pullTip').hidden=Fight!==Climb;$('#deadTip').hidden=$('#ex').value!=='dead';$('#rdlTip').hidden=$('#ex').value!=='rdl';$('#howFight').hidden=!!Fight.climb},sceneOK=()=>Fight.ready&&(Fight!==BATTLE||(PLACE==='thief'?BATTLE.vor:BATTLE.grd)),loadFight=()=>{pickScene();getBin.go(PLACE);const F=Fight,P=PLACE,same=()=>F===Fight&&P===PLACE,pr=p=>{if(!same())return;GO.disabled=p<1;GO.textContent=p<1?L('Загрузка ','Loading ')+Math.round(p*100)+'%':goTxt()};if(sceneOK()){pr(1);return Promise.resolve()}
+  const sh=()=>pr(F===BATTLE?BATTLE.prog(P==='thief'):Math.min(.99,F.pct||0)),iv=setInterval(()=>{if(!same()||sceneOK())return clearInterval(iv);sh()},250);sh(); // ход загрузки виден и тогда, когда её начало другое место
+  return (F.ready?Promise.resolve():F.load(p=>{F.pct=p})).then(async()=>{while(same()&&!sceneOK()){await new Promise(r=>setTimeout(r,200))}if(same())pr(1)}).catch(e=>{clearInterval(iv);if(same()){GO.disabled=false;GO.textContent=L('Повторить загрузку','Retry loading');$('#startErr').textContent=L('Картинки не загрузились. Проверь интернет и нажми ещё раз.','Graphics failed to load. Check the connection and try again.')}throw e})};
 /* ---- меню: куда идём и чем занимаемся. Порядок свободный: тренажёр может быть занят (Дима, 01.01) ---- */
 const PL={guard:['Охранник 07','Guard 07'],thief:['Воришка','The Thief'],roof:['Крыша','The Roof'],car:['Машина','The Car']},PEX={guard:['face','tri','delt','lat'],roof:['pull'],car:['dead','rdl']};PEX.thief=PEX.guard;
 const EXN={face:['Лицевая тяга','Face pull'],tri:['Трицепс на блоке','Triceps pushdown'],delt:['Средняя дельта на блоке','Side delt raise'],lat:['Тяга верхнего блока','Lat pulldown'],pull:['Подтягивания','Pull-ups'],dead:['Становая тяга','Deadlift','Штанга, старт с пола','Barbell, starts from the floor'],rdl:['Румынская тяга','Romanian deadlift','Гантели, старт стоя: первое опускание не считается','Dumbbells, starts standing: the first way down doesn\'t count']};

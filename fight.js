@@ -1,7 +1,7 @@
 /* Бой: картинки, снятые из 3D-сцен (fight.bin), кадр выбирается по положению веса. Правила боя — в index.html. */
 'use strict';
 window.Fight=(()=>{
-const VER='b4b48bfb',BYTES=15648974,SVER='cee86881',VVER='508462f7';
+const FL={"b0":["894357fe",3429310],"b1":["ba3ab396",2862415],"g0":["eab3caea",1502135],"g1":["2bceefe0",3695737],"super":["362d69d5",3750322],"v0":["82502bd1",1861083],"v1":["e41b78bd",5206804]};
 const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),mix=(a,b,t)=>a+(b-a)*t,ss=x=>{x=cl(x);return x*x*(3-2*x)},now=()=>performance.now()/1000,rnd=(a,b)=>a+Math.random()*(b-a);
 let D=null,X=null,M=null,st=null;
 const prog=()=>st&&st.cur?(M.pos-st.cur.p0)/st.ref:0;
@@ -15,7 +15,7 @@ const SH=61;
 // молот идёт в такт с рукой (просьба Димы 27.12): сколько пути прошёл вес, столько же своего пути прошёл молот.
 // Последнюю пятую часть пути молот пролетает сам, за время срыва: рука наверху тормозит, и привязанный до конца молот касался бы врага вяло
 const SWK=.78;let SW=null;
-function swing(q){if(!SW){const u=D.heroBy.u.filter(m=>m.f>=57&&m.f<=113);let s=0;SW=u.map((m,i)=>{if(i)s+=Math.hypot(m.h[0]-u[i-1].h[0],m.h[1]-u[i-1].h[1])+1.5*(m.f-u[i-1].f);return[s,m.f]});SW.forEach(x=>x[0]/=s)}
+function swing(q){if(!SW){const u=D.all.u.filter(m=>m.f>=57&&m.f<=113);let s=0;SW=u.map((m,i)=>{if(i)s+=Math.hypot(m.h[0]-u[i-1].h[0],m.h[1]-u[i-1].h[1])+1.5*(m.f-u[i-1].f);return[s,m.f]});SW.forEach(x=>x[0]/=s)}
   let i=1;while(i<SW.length-1&&SW[i][0]<q)i++;const a=SW[i-1],b=SW[i];return mix(a[1],b[1],cl((q-a[0])/(b[0]-a[0]||1)))}
 const hero={s:0,stop:0,f:262,lv:0,mode:'rest',drop:0,kick:0,ang:0,av:0,prev:null,fade:0,t:0,
   reset(){Object.assign(this,{s:0,stop:0,pend:null,f:262,mode:'rest',drop:0,kick:0,ang:0,av:0,hurtT:0,low:0})},
@@ -56,14 +56,14 @@ const hero={s:0,stop:0,f:262,lv:0,mode:'rest',drop:0,kick:0,ang:0,av:0,prev:null
     if(this.fade>0&&this.prev&&this.prev!==m){one(IM[this.prev.n],1);one(im,1-this.fade)}else one(im,1);const L=this.s?D.su:this.f<172?D.heroBy.u:null;if(L){const i=near(L,this.f);for(const k of[1,2,4]){const q=L[i+k];if(q)IM[q.n].decode?.().catch(()=>{})}}}};
 const guard={x:0,y:0,mode:'h',t0:0,ht:0,sx:0,sy:0,q:1,nv:0,fd:0,prv:null,
   // кадр по времени движения: в быстрых местах до 60 к/с, в медленных соседние кадры плавно перетекают
-  fr(k,u){const s=k==='f'?2:st?st.stage:0,T=D.gt[s+k],n=T.length,lp=k==='h';if(lp)u=((u%1.2)+1.2)%1.2;let a=0,b=n;while(b-a>1){const m=a+b>>1;T[m]<=u?a=m:b=m}const j=a+1<n?a+1:lp?0:a,gap=j===a?0:(j?T[j]:1.2)-T[a],w=gap?cl((u-T[a])/gap):0;return gap>.02?[k,s,a,j,w]:[k,s,w>.5?j:a,j,0]},
+  fr(k,u){const s=k==='f'?2:st&&ok.g1?st.stage:0,T=D.gt[s+k],n=T.length,lp=k==='h';if(lp)u=((u%1.2)+1.2)%1.2;let a=0,b=n;while(b-a>1){const m=a+b>>1;T[m]<=u?a=m:b=m}const j=a+1<n?a+1:lp?0:a,gap=j===a?0:(j?T[j]:1.2)-T[a],w=gap?cl((u-T[a])/gap):0;return gap>.02?[k,s,a,j,w]:[k,s,w>.5?j:a,j,0]},
   nm:(k,s,i)=>`g${s}_${k}_${String(i).padStart(2,'0')}`,
   warm(k,s,i,n){const T=D.gt[s+k];if(T)for(let q=i;q<Math.min(T.length,i+n);q++)IM[this.nm(k,s,q)]?.decode?.().catch(()=>{})},
   reset(){Object.assign(this,{mode:'h',t0:now(),x:0,y:0,nextRam:0,rage:0,smk:0,ramT:0,ht:now(),sx:0,sy:0,q:1,nv:Math.random()*3|0,fd:0,prv:null,sp:null,pre:0,wk:''})},
   nudge(){this.mode='n';this.t0=now()},strikeNow(){this.mode='r';this.t0=now();this.q=.42/.26;this.hitDone=false;this.force=true},
   hit(p){this.mode='x';this.t0=now();this.p=p;this.sx=this.x;this.sy=this.y;this.v=this.nv;this.nv=(this.v+1+(Math.random()*2|0))%3},
   fly(){this.mode='k';this.t0=now()+.07;this.sx=this.x;this.sy=this.y;this.fi=0;this.gnd=0},
-  fall(){this.mode='f';this.t0=now();this.sx=this.x;this.sy=this.y},leave(){this.mode='l';this.t0=now()},
+  fall(){if(!ok.g1)return this.leave();this.mode='f';this.t0=now();this.sx=this.x;this.sy=this.y},leave(){this.mode='l';this.t0=now()},
   step(dt,t){const s=st?st.stage:0,u=t-this.t0;let x=Math.sin(t*1.1+1)*8,y=Math.sin(t*2.6)*11;if(s===2){x+=26*Math.sin(t*1.7)*Math.sin(t*.9);y+=34+16*Math.sin(t*3.4)*Math.sin(t*1.3)}if(hero.s&&this.mode==='h'&&hero.mode!=='back'){const k=ss((hero.f-36)/20);x=mix(x,-62,k);y=mix(y,-8,k)}const bx=x,by=y;let sp=this.fr('h',t-this.ht);const home=()=>{this.mode='h';this.ht=t;sp=this.fr('h',0)};
     if(hero.mode==='rel'&&!this.pre){this.pre=1;if(hero.s)for(let i=0;i<8;i++)IM['gf_0'+i]?.decode?.().catch(()=>{});this.warm('x'+this.nv,s,0,5);if(s<2)this.warm('x'+this.nv,s+1,0,5);if(s===2)this.warm('f',2,0,5)}else if(hero.mode!=='rel')this.pre=0;
     if(this.mode==='h'&&st&&!st.over&&st.phase==='down'&&st.cur.attacked&&t>=this.nextRam-.42&&this.nextRam){this.mode='r';this.t0=t;this.q=1;this.hitDone=false}
@@ -101,8 +101,8 @@ const thief={by:null,k:'h',l:0,u:0,q:1,bx:0,x:0,y:0,nextRam:0,can:null,sp:null,p
   end(){const L=this.L(this.k,this.l);return this.u>=L[L.length-1].t+.03},
   // удар молота: мешок худеет вместе с запасом врага, из него вылетает хлам
   lose(n,pw){const a=this.sp?this.sp[0].s:[800,1200],K=D.V.kinds;for(let i=0;i<n;i++)toss(K[Math.random()*K.length|0],a[0]+this.x+rnd(-30,30),a[1]+rnd(-10,20),rnd(-430,330)*pw,-rnd(700,1250)*Math.sqrt(pw))},
-  hit(p){this.lose(p>1.1?4:2+(Math.random()<.4),cl(p,.7,1.15));this.l=Math.min(4,Math.floor(st.near*5));this.rx=this.bx;this.bx=this.BK();this.held=false;this.go('x',1,0,30);X.cue('vor_burst',.06);if(p>1||Math.random()<.6)X.cue('vor_ouch',.12)},
-  fall(){this.lose(3,1);this.l=4;this.rx=this.bx;this.bx=0;this.held=false;this.go('w',1,0,30);X.cue('vor_burst',.06);X.cue('vor_ouch',.12);X.cue('vor_scared',1.45);X.cue('vor_jump',1.48);X.cue('vor_runwin',1.76)},
+  hit(p){this.lose(p>1.1?4:2+(Math.random()<.4),cl(p,.7,1.15));this.l=ok.v1?Math.min(4,Math.floor(st.near*5)):0;this.rx=this.bx;this.bx=this.BK();this.held=false;this.go('x',1,0,30);X.cue('vor_burst',.06);if(p>1||Math.random()<.6)X.cue('vor_ouch',.12)},
+  fall(){this.lose(3,1);if(!ok.v1)return this.leave();this.l=4;this.rx=this.bx;this.bx=0;this.held=false;this.go('w',1,0,30);X.cue('vor_burst',.06);X.cue('vor_ouch',.12);X.cue('vor_scared',1.45);X.cue('vor_jump',1.48);X.cue('vor_runwin',1.76)},
   fly(){this.fall()},nudge(){this.jig=0;X.cue('vor_ouch',.05)},
   leave(){this.l=this.l<3?1:3;this.rx=this.bx-this.BK();this.bx=0;this.go('f');X.cue('vor_jump',.05);X.cue('vor_giggle',.5);X.cue('vor_runfog',.45)},
   // вес брошен: быстрый бросок мимо щита в грудь. Подход брошен, а Done потрёпан: удар мешком
@@ -222,19 +222,23 @@ function gaugePos(){
   G.y+=(y-G.y)*(1-Math.exp(-dt*(f==='rest'?9:25)));G.ph=f;G.p=p;return G.y}
 function gauge(){const d=cv.width/390,x=cv.width-17*d,h=cv.height*.17,y1=cv.height*.57,p=gaugePos();g.setTransform(1,0,0,1,0,0);g.fillStyle='#0008';g.fillRect(x,y1-h,6*d,h);g.fillStyle='#ffc549';g.fillRect(x-4*d,y1-h*X.rel-1*d,14*d,2*d);g.fillStyle=st.phase==='down'?(hero.drop>.4?'#ff7a5c':'#7fd6a0'):'#e8edf0';g.fillRect(x-3*d,y1-h*p-3*d,12*d,6*d)}
 requestAnimationFrame(frame);
-/* ---------- ЗАГРУЗКА: fight.bin + fight2.bin (одно целое, разрезано пополам) = [длина описания][описание][картинки подряд] ---------- */
-let loading=null;
-function load(onProgress){return loading||(loading=(async()=>{const parts=[];let got=0;
-  for(const f of['fight.bin','fight2.bin']){const b=await getBin(f+'?v='+VER,0,n=>onProgress(Math.min(.9,(got+n)/BYTES*.9)),false);parts.push(b);got+=b.byteLength}
-  if(got!==BYTES)throw Error('fight.bin '+got);
-  const d=await unpack(await new Blob(parts).arrayBuffer(),p=>onProgress(.9+.1*p));D=d;VW=D.W;VH=D.H;GY=D.ground;water.init();hero.last=hero.meta();onProgress(1);loadSup();loadVor()})().catch(e=>{loading=null;throw e}))}
-async function unpack(all,onP){const n=new DataView(all).getUint32(0,true),d=JSON.parse(new TextDecoder().decode(new Uint8Array(all,4,n))),L=d.files.slice();let k=0;
-  const one=async()=>{while(L.length){const [name,x,y,o,len]=L.shift();await new Promise((ok,no)=>{const i=new Image();i.onload=()=>{i.ox=x;i.oy=y;IM[name]=i;ok()};i.onerror=()=>no(Error(name));i.src=URL.createObjectURL(new Blob([new Uint8Array(all,4+n+o,len)],{type:'image/webp'}))});k++;if(k%20===0)onP(k/d.files.length)}};
+/* ---------- ЗАГРУЗКА (план 9.32). Файл = [длина описания][описание][картинки подряд].
+   До старта нужны b0 (улица, Спарк, каждый второй кадр героя) и враг: g0 (целый охранник) или v0 (Воришка с полным мешком).
+   Остальное докачивается во время отсчёта и подхода; порядок решает getBin в load.js. Пока части нет, показываем то, что есть ---------- */
+let loading=null;const got={},ok={};
+const part=async(k,use)=>{for(;;)try{const d=await unpack(await getBin(k+'.bin?v='+FL[k][0],FL[k][1],n=>{got[k]=n}));await base;use(d);ok[k]=true;return}catch(e){if(!loading)return;console.warn(k,'докачивается:',e.message);await new Promise(r=>setTimeout(r,5000))}};
+let base=null;
+function load(){return loading||(loading=(async()=>{
+  base=(async()=>{const d=await unpack(await getBin('b0.bin?v='+FL.b0[0],FL.b0[1],n=>{got.b0=n}));
+    d.all=d.heroBy;d.heroBy={};for(const k in d.all)d.heroBy[k]=d.all[k].filter((_,i,L)=>i%2===0||i===L.length-1);
+    D=d;VW=D.W;VH=D.H;GY=D.ground;water.init();hero.last=hero.meta();ok.b0=true})();
+  part('g0',()=>{});part('v0',d=>{D.V=d.V});part('b1',()=>{D.heroBy=D.all});part('g1',()=>{});part('v1',()=>{});part('super',d=>{D.su=d.su;D.suSteps=d.suSteps;D.fly=d.fly});
+  await base})().catch(e=>{loading=null;throw e}))}
+// сколько скачано из нужного для старта в этом месте
+const prog0=v=>{const e=v?'v0':'g0';return Math.min(.99,((got.b0||0)+(got[e]||0))/(FL.b0[1]+FL[e][1]))};
+async function unpack(all){const n=new DataView(all).getUint32(0,true),d=JSON.parse(new TextDecoder().decode(new Uint8Array(all,4,n))),L=d.files.slice();
+  const one=async()=>{while(L.length){const [name,x,y,o,len]=L.shift();await new Promise((ok,no)=>{const i=new Image();i.onload=()=>{i.ox=x;i.oy=y;IM[name]=i;ok()};i.onerror=()=>no(Error(name));const b=new Uint8Array(all,4+n+o,len);i.src=URL.createObjectURL(new Blob([b],{type:b[0]===82?'image/webp':'image/avif'}))})}};
   await Promise.all(Array.from({length:8},one));return d}
-// супер-удар догружается в фоне, уже после старта: не успел или не загрузился — бой идёт с обычными ударами
-let supOK=false;async function loadSup(){try{const d=await unpack(await getBin('super.bin?v='+SVER,0,()=>{},false),()=>{});D.su=d.su;D.suSteps=d.suSteps;D.fly=d.fly;supOK=true}catch(e){console.warn('без супер-удара:',e.message)}}
-// Воришка тоже догружается в фоне: пока его нет, выходит охранник
-let vorOK=false,vorN=0;async function loadVor(){for(;;)try{const d=await unpack(await getBin('vor.bin?v='+VVER,0,n=>{vorN=n}),()=>{});D.V=d.V;vorOK=true;return}catch(e){console.warn('Воришка докачивается:',e.message);await new Promise(r=>setTimeout(r,5000))}}
-return{load,get ready(){return!!D},get sup(){return supOK},get vor(){return vorOK},get vorP(){return Math.min(.97,vorN/9793627)},get thief(){return foe===thief},pick(v){foe=v&&vorOK?thief:guard},get fps(){return Math.round(fps)},init(x){X=x;M=x.M},reset(){if(!D)return;st=X.st();hero.reset();hero.last=hero.meta();foe.reset();junk.length=0;blackT=0;fx.length=0;plates.length=0;shake=0},
+return{load,get ready(){return!!D},get sup(){return!!ok.super},get vor(){return!!ok.v0},get grd(){return!!ok.g0},prog:prog0,get thief(){return foe===thief},pick(v){foe=ok.v0&&(v||!ok.g0)?thief:guard},get fps(){return Math.round(fps)},init(x){X=x;M=x.M},reset(){if(!D)return;st=X.st();hero.reset();hero.last=hero.meta();foe.reset();junk.length=0;blackT=0;fx.length=0;plates.length=0;shake=0},
   go(m,weak){st=X.st();if(D)hero.go(m,weak)},down(t){foe.nextRam=t+.95},punish(){if(D)foe.strikeNow();else X.hurt(X.st().rep)},away(){foe.leave()},_:{hero,guard,thief,junk,frame,water,splash,fx}}
 })();
