@@ -116,7 +116,7 @@ const fr={bmp:new Map(),busy:new Set(),
   ahead(f,sp,p){const N=D.F.length,W=[this.id(f,p)];for(let k=1;k<=7;k++){let q=f+sp*k/45,r=p;if(q>END){q-=END;r=D.side?1-p:0}W.push(this.id(q,r))}W.push(f>60?(1-p)*N:p*N,(f>60?(1-p)*N:p*N)+1);const keep=new Set(W);W.forEach(i=>this.need(i));if(this.bmp.size>22)for(const [i,b] of this.bmp){if(this.bmp.size<=16)break;if(!keep.has(i)&&Math.abs(i-W[0])>3){b.close();this.bmp.delete(i)}}},
   get(f,p){const N=D.F.length,i=this.id(f,p);if(this.bmp.has(i))return i;let best=-1,d=1e9;for(const k of this.bmp.keys()){const e=Math.abs(D.F[k%N]-f)+((k/N|0)===p?0:1e3);if(e<d){d=e;best=k}}return best}};
 /* ---------- ДВИЖЕНИЕ ---------- */
-const prog=()=>st&&st.cur?(M.pos-st.cur.p0)/st.ref:0;
+const prog=()=>st&&st.cur?(M.see-st.cur.p0)/st.ref:0;
 const S={f:0,n:0,mode:'hang',rate:30,rel:false,go:false,hard:null,hurt:false,idle:0,fade:0,prev:null,flash:-9,amp:0,film:0,sag:0,sagV:0,par:0,pp:0};
 const zf=p=>{const L=D.pull;let i=1;while(i<L.length-1&&L[i][0]<p)i++;const a=L[i-1],b=L[i];return mix(a[1],b[1],cl((p-a[0])/(b[0]-a[0]||1)))}; // доля пути веса -> кадр подтягивания
 const EV=[[53,()=>X.cue('climb_creak',0,1.2)],[64,()=>X.cue('climb_hand',0,1.6)],[76,()=>{X.cue('climb_hand',0,1.6);X.cue('climb_step',.02,1.8)}],[WAIT+1,()=>{X.cue('climb_snap',0,.85);X.cue('climb_step',0,1.2);shake=Math.max(shake,7)}],[91,()=>{X.cue('climb_snap',0,.9);shake=Math.max(shake,9)}],
@@ -137,7 +137,7 @@ function step(dt,t){
     else{S.f-=dt*40;if(S.f<=14){S.prev=S.f;S.pp=S.par;S.f=0;S.mode='hang';S.idle=0;S.fade=.12}}} // не дотянул: опустился обратно
   else if(S.mode==='sw'){const c=st.rep,late=up&&c&&c!==S.c;
     // переставил руки, встал на ступеньку и ждёт: она ломается, когда ты почти опустился, и он повисает вместе с тобой
-    const q=st.phase==='down'&&c?(c.posTop-M.pos)/Math.max(.05,c.amp||st.ref):0,go=S.hard||st.phase==='rest'||up||q>.45||st.over;if(go&&S.f>=TOP+6)S.go=true;
+    const q=st.phase==='down'&&c?(c.posTop-M.see)/Math.max(.05,c.amp||st.ref):0,go=S.hard||st.phase==='rest'||up||q>.45||st.over;if(go&&S.f>=TOP+6)S.go=true;
     const rate=late?80:S.hard?S.f<WAIT?150:45:S.go&&S.f<WAIT?48:30;adv(dt,rate,S.go?END:WAIT);if(S.f>=END-.01)wrap()}
   S.sagV+=(-190*S.sag-15*S.sagV)*dt;S.sag+=S.sagV*dt}
 /* ---------- КАРТИНКА ---------- */

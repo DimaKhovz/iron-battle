@@ -252,12 +252,13 @@ body.s-title #restC,body.s-battle #restC,body.s-end #restC{display:none}.timer{f
 <script>/* связь оборвалась на одном из скриптов — страница сама перезагрузится (до 3 раз), а не останется мёртвой */
 addEventListener('error',e=>{if(!e.target||e.target.tagName!=='SCRIPT')return;try{const n=+sessionStorage.ironRe||0;if(n<3){sessionStorage.ironRe=n+1;setTimeout(()=>location.reload(),700)}}catch(x){}},true);addEventListener('load',()=>{try{if(window.__iron)sessionStorage.removeItem('ironRe')}catch(x){}})</script>
 <script src="sensor.js?v=e38c4e64"></script>
-<script src="load.js?v=2f497d93"></script>
+<script src="load.js?v=6496654a"></script>
+<script src="smooth.js?v=ced4baf1"></script>
 <script src="spark.js?v=1c5fc4e5"></script>
-<script src="fight.js?v=8d7ff85c"></script>
-<script src="car.js?v=40949da5"></script>
-<script src="climb.js?v=7587ae24"></script>
-<script src="bot.js?v=bf3f8b98"></script>
+<script src="fight.js?v=4e81669b"></script>
+<script src="car.js?v=d492fb8c"></script>
+<script src="climb.js?v=c435f759"></script>
+<script src="bot.js?v=442a1c93"></script>
 <script>
 {
 const BATTLE=window.Fight;let Fight=BATTLE; // Fight — текущая сцена: бой или подъём (Climb, те же вызовы)
@@ -267,7 +268,9 @@ const T_UP=0.12,T_DN=0.06,QUIET=0.15;
 const ECC_OK=1.5,DROP=.36,LEAD=.2,REF={face:.36,tri:.42,delt:.5,lat:.45,pull:.45,dead:.5,rdl:.5}; // щит: хорошо от 1,5 с; пробит, если вес пролетел вниз от 10% до 75% пути быстрее 0,36 с (весь путь быстрее ~0,8 с); LEAD — за сколько до верха срывать удар, с; REF — путь веса, м, до первого повтора
 let st=null,ac=null,wake=null,gotMotion=false,lastSay=0,restIv=null,simQ=[],simIv=null;
 const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),span=q=>{let a=1e9,b=-1e9,s=0;for(const [,x] of q){a=Math.min(a,x);b=Math.max(b,x);s+=x}return[b-a,s/q.length]};
-const M={bias:0,cal:[],mode:'none',calT0:0,still:[],v:0,pos:0,quiet:0,avf:0,lastT:0,sim:false,recal:0};
+const M={bias:0,cal:[],mode:'none',calT0:0,still:[],v:0,pos:0,quiet:0,avf:0,lastT:0,sim:false,recal:0,at:0,
+  // положение веса на экране: между отсчётами датчика (20 мс) ведём его дальше с той же скоростью, иначе герой идёт ступеньками. Вес стоит — скорость ноль, герой стоит
+  get see(){const a=performance.now()/1000-this.at;return a>0&&a<.25?this.pos+this.v*Math.min(a,.05):this.pos}};
 const PREP=5,PREP_PULL=9,STILL=0.4,CAL_WIN=1.4,CAL_MAX=12; // 5 с положить телефон; покой = размах ускорения < 0,4 м/с² за 1,4 с; не дольше 12 с
 let cdIv=null;
 
@@ -502,7 +505,7 @@ function feed(av,dt,t){
   kfStep(dt);M.v+=A*dt;
   if(st.phase==='top'?M.q2t>.45:M.quiet>{rest:.3,up:st.cur&&st.cur.glide?7:2.5,down:6}[st.phase]){
     if(st.phase==='up'||st.phase==='down')M.v=0;else kfSee(1,0,.04)}
-  M.pos+=M.v*dt;
+  M.pos+=M.v*dt;M.at=t+(S.src==='ble'&&!M.sim?.04:0);
   if(M.bot&&st.phase==='rest'&&(M.v>=0||M.quiet>.3))bottom();
   if(st.raw.length<12000)st.raw.push([r2(t-st.t0),r2(A),Math.round(M.v*1000)/1000]);
   spark.push(M.v);if(spark.length>360)spark.shift();

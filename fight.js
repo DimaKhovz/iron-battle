@@ -1,10 +1,10 @@
 /* Бой: картинки, снятые из 3D-сцен (fight.bin), кадр выбирается по положению веса. Правила боя — в index.html. */
 'use strict';
 window.Fight=(()=>{
-const FL={"spark_u":["fbf1f455",1814450],"b0":["a30256c4",3520815],"b1":["ba3ab396",2862415],"g0":["eab3caea",1502135],"g1":["2bceefe0",3695737],"super":["362d69d5",3750322],"v0":["82502bd1",1861083],"v1":["e41b78bd",5206804]};
+const FL={"flow_u":["4a1c614c",712778],"spark_u":["fbf1f455",1814450],"b0":["a30256c4",3520815],"b1":["ba3ab396",2862415],"g0":["eab3caea",1502135],"g1":["2bceefe0",3695737],"super":["362d69d5",3750322],"v0":["82502bd1",1861083],"v1":["e41b78bd",5206804]};
 const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),mix=(a,b,t)=>a+(b-a)*t,ss=x=>{x=cl(x);return x*x*(3-2*x)},now=()=>performance.now()/1000,rnd=(a,b)=>a+Math.random()*(b-a);
 let D=null,X=null,M=null,st=null;
-const prog=()=>st&&st.cur?(M.pos-st.cur.p0)/st.ref:0;
+const prog=()=>st&&st.cur?(M.see-st.cur.p0)/st.ref:0;
 const IM={};const cv=document.querySelector('#fight'),g=cv.getContext('2d',{alpha:false});let VW=1092,VH=2366;let sc=1,ox=0,oy=0,shake=0,fps=60,GY=0;
 function size(){const r=cv.getBoundingClientRect();if(!r.width)return;const d=Math.min(devicePixelRatio||1,2.5);cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);sc=Math.max(cv.width/VW,cv.height/VH);if(cv.width/VW<sc)sc=cv.width/VW;ox=(cv.width-VW*sc)/2;oy=cv.height*.53-1290*sc}
 addEventListener('resize',size);
@@ -12,15 +12,21 @@ const put=(im,x,y,q)=>im&&im.complete&&im.naturalWidth&&(q||g).drawImage(im,x+im
 const near=(L,f)=>{let a=0,b=L.length-1;while(b-a>1){const m=a+b>>1;L[m].f<=f?a=m:b=m}return Math.abs(L[a].f-f)<Math.abs(L[b].f-f)?a:b};
 // супер-удар снизу (план 9.17): s=1 — кадры из super.bin, удар на кадре 61, пауза наверху до 84, возврат до 136
 const SH=61;
+const SM=mkSmooth(),FR=mkFrames((navigator.deviceMemory||4)>=4?44:26); // плавный Done (smooth.js): кадры между снятыми
 // молот идёт в такт с рукой (просьба Димы 27.12): сколько пути прошёл вес, столько же своего пути прошёл молот.
 // Последнюю пятую часть пути молот пролетает сам, за время срыва: рука наверху тормозит, и привязанный до конца молот касался бы врага вяло
 const SWK=.78;let SW=null;
 function swing(q){if(!SW){const u=D.all.u.filter(m=>m.f>=57&&m.f<=113);let s=0;SW=u.map((m,i)=>{if(i)s+=Math.hypot(m.h[0]-u[i-1].h[0],m.h[1]-u[i-1].h[1])+1.5*(m.f-u[i-1].f);return[s,m.f]});SW.forEach(x=>x[0]/=s)}
   let i=1;while(i<SW.length-1&&SW[i][0]<q)i++;const a=SW[i-1],b=SW[i];return mix(a[1],b[1],cl((q-a[0])/(b[0]-a[0]||1)))}
 const hero={s:0,stop:0,f:262,lv:0,mode:'rest',drop:0,kick:0,ang:0,av:0,prev:null,fade:0,t:0,
-  reset(){Object.assign(this,{s:0,stop:0,pend:null,f:262,mode:'rest',drop:0,kick:0,ang:0,av:0,hurtT:0,low:0})},
-  idx(f){return near(D.heroBy.u,f)},
-  meta(){if(this.s)return D.su[near(D.su,this.f)];if(this.f<172)return D.heroBy.u[this.idx(this.f)];const lv=Math.min(this.f>255?3:4,Math.round(cl(this.drop)*4)),L=D.heroBy['s'+lv];return L[Math.round(cl((this.f-172)/90)*(L.length-1))]},
+  reset(){Object.assign(this,{s:0,lv:0,vf:0,stop:0,pend:null,f:262,mode:'rest',drop:0,kick:0,ang:0,av:0,hurtT:0,low:0})},
+  idx(f){return near(D.heroBy.u,f)},lv:0,
+  list(){if(this.s)return D.su;if(this.f<172)return D.heroBy.u;return D.heroBy['s'+this.lv]},
+  // два соседних снятых кадра и доля пути между ними
+  pair(f=this.f){const L=this.list();let a=0,b=L.length-1;while(b-a>1){const m=a+b>>1;L[m].f<=f?a=m:b=m}if(L[b].f<=f)a=b;return[L[a],L[b],a===b?0:cl((f-L[a].f)/(L[b].f-L[a].f)),a]},
+  // где сейчас молот (h), решётка (g) и тело (e)
+  at(){const[a,b,w]=this.pair();if(w<.01)return a;const l=k=>[mix(a[k][0],b[k][0],w),mix(a[k][1],b[k][1],w)];return{n:a.n,f:this.f,h:l('h'),g:l('g'),e:l('e')}},
+  meta(){const L=this.list();return L[near(L,this.f)]},
   go(m,weak){if(m==='warm')return; // первый повтор ведёт Спарк, Done стоит и следит (Дима, 02.01.2027)
     if(m==='sup'){this.cross();this.s=1;this.f=8;this.pend=null;this.mode='up';return}
     if(this.s){if(m==='rel'){this.weak=!!weak;this.rate=Math.max(30,(SH-this.f)/.34);this.mode='rel';return}
@@ -28,7 +34,26 @@ const hero={s:0,stop:0,f:262,lv:0,mode:'rest',drop:0,kick:0,ang:0,av:0,prev:null
       this.cross();this.s=0}
     if(m==='up'){this.cross();this.f=57}if(m==='rel')this.weak=!!weak,this.rate=Math.max(weak?10:12,(112.8-Math.min(this.f,111.8))/(weak?.36:.2));if(m==='ret'&&this.f<112&&this.mode!=='rel'){this.back=true}else if(m==='ret'){this.back=false;if(this.mode==='rel')this.pend=true}if(m==='rest'&&this.f<112&&!this.back&&this.mode!=='rel'){this.cross();this.f=262}if(this.mode==='rel'&&(m==='ret'||m==='rest')){this.pend=m;return}this.mode=m},
   cross(){this.prev=this.last;this.fade=1},
-  step(dt,t){const f0=this.f;this.move(dt,t);this.wet(f0,this.f)},
+  step(dt,t){const f0=this.f,s0=this.s;this.move(dt,t);this.wet(f0,this.f);
+    if(!this.s&&this.f>=172){const k=cl(this.drop)*4,lv=Math.min(this.f>255?3:4,Math.abs(k-this.lv)>.6?Math.round(k):this.lv);if(lv!==this.lv){if(f0>=172&&!s0)this.cross();this.lv=lv}}else this.lv=0;
+    const d=this.s===s0?cl((this.f-f0)/dt,-150,150):0;this.vf=Math.abs(this.f-f0)>12?0:(this.vf||0)+(d-(this.vf||0))*.35;this.ahead()},
+  // кадры, которые понадобятся в ближайшую десятую секунды, раскрываем заранее
+  ahead(){if(!SM.ok)return;FR.tick();const q=(n,pin)=>{const i=IM[n],m=IM['m'+n];i&&FR.need(n,i.src_,pin);m&&FR.need('m'+n,m.src_,pin)},[a,b,,i]=this.pair(),L=this.list();q(a.n);q(b.n);
+    for(let k=1;k<=5;k++){const[c,d]=this.pair(this.f+this.vf*.022*k);q(c.n);q(d.n)}const s=this.vf<-5?-1:1;for(const k of[1,2,3,-1]){const e=L[i+1+k*s];if(e)q(e.n)}
+    if(!this.pin||this.pin!==D.heroBy){this.pin=D.heroBy;const u=D.heroBy.u,z=D.heroBy.s0;for(const e of[u[0],u[1],u[2],z[0],z[1],z[z.length-1]])q(e.n,1)}
+    if(this.s?this.f>80:this.f>110&&this.f<172){const z=D.heroBy.s0;q(z[2].n);q(z[3].n)}if(D.su&&st&&st.cur&&st.cur.cand)for(let k=5;k<9;k++)q(D.su[k].n)},
+  // построить кадр на видеокарте. Нужная картинка ещё не раскрыта — берём ближайшую раскрытую; нет ни одной — «нет», и рисуем снятый кадр как раньше
+  smooth(){if(!SM.ok)return false;let[a,b,w,i]=this.pair();if(w<.004)b=a;else if(w>.996)a=b;const c=D.mCrop,x0=c[0]-D.heroCrop[0];
+    const g1=m=>{const i=IM[m.n],r=IM['m'+m.n],x=FR.get(m.n),y=x&&FR.get('m'+m.n);return y&&i&&r?[{n:m.n,b:x,x:i.ox,y:i.oy},{n:'m'+m.n,b:y,x:x0+r.ox*2,y:c[1]+r.oy*2}]:null};
+    let A=g1(a),B=a===b?A:g1(b);if(!A||!B){A=A||B;if(!A){const L=this.list();for(let k=1;k<=12&&!A;k++)for(const e of[L[i-k],L[i+k]])if(!A&&e)A=g1(e)}if(!A)return false;B=A}
+    if(A!==B&&!SM.can(a.n,b.n))A=B=w<.5?A:B;return SM.draw(A[0],B[0],w,A[1],B[1])},
+  go(m,weak){if(m==='warm')return; // первый повтор ведёт Спарк, Done стоит и следит (Дима, 02.01.2027)
+    if(m==='sup'){this.cross();this.s=1;this.f=8;this.pend=null;this.mode='up';return}
+    if(this.s){if(m==='rel'){this.weak=!!weak;this.rate=Math.max(30,(SH-this.f)/.34);this.mode='rel';return}
+      if(m==='ret'||m==='rest'){if(this.mode==='up'){this.cross();this.s=0;this.f=262;this.mode='rest'}else this.pend=m;return}
+      this.cross();this.s=0}
+    if(m==='up'){this.cross();this.f=57}if(m==='rel')this.weak=!!weak,this.rate=Math.max(weak?10:12,(112.8-Math.min(this.f,111.8))/(weak?.36:.2));if(m==='ret'&&this.f<112&&this.mode!=='rel'){this.back=true}else if(m==='ret'){this.back=false;if(this.mode==='rel')this.pend=true}if(m==='rest'&&this.f<112&&!this.back&&this.mode!=='rel'){this.cross();this.f=262}if(this.mode==='rel'&&(m==='ret'||m==='rest')){this.pend=m;return}this.mode=m},
+  cross(){this.prev=this.last;this.fade=1},
   moveS(dt){this.trem=0;
     if(this.mode==='up'){const T=mix(8,46,cl((prog()-.22)/.63));this.f+=cl((T-this.f)*(1-Math.exp(-dt*18)),0,95*dt)}
     else if(this.stop>0)this.stop-=dt; // молот на миг «вязнет» в корпусе
@@ -41,18 +66,18 @@ const hero={s:0,stop:0,f:262,lv:0,mode:'rest',drop:0,kick:0,ang:0,av:0,prev:null
     else this.trem=0;
     if(this.mode==='rel'){const b=this.f;this.f+=this.rate*dt;const hf=foe===guard?111.5:112.8;if(b<hf&&this.f>=hf)impact(this.weak);if(this.f>=113){this.f=113;this.mode='hold';if(this.pend){this.mode=this.pend===true?'ret':this.pend;this.pend=null}}}
     else if(this.mode==='hold'){this.f=Math.min(121,this.f+dt*20);this.trem=st&&st.phase==='top'?.6:0}
-    else if(this.mode==='ret'){if(this.back){this.f-=dt*70;if(this.f<=57){this.f=262;this.back=false;this.mode='rest'}}else if(this.f<172)this.f+=dt*(62+70*this.drop);else if(st&&st.cur&&st.phase==='down'){const c=st.cur,q=cl((c.posTop-M.pos)/Math.max(.05,c.amp||st.ref));this.f=Math.max(this.f,Math.min(this.f+dt*110,172+90*q))}else this.mode='rest'}
+    else if(this.mode==='ret'){if(this.back){this.f-=dt*70;if(this.f<=57){this.f=262;this.back=false;this.mode='rest'}}else if(this.f<172)this.f+=dt*(62+70*this.drop);else if(st&&st.cur&&st.phase==='down'){const c=st.cur,q=cl((c.posTop-M.see)/Math.max(.05,c.amp||st.ref));this.f=Math.max(this.f,Math.min(this.f+dt*110,172+90*q))}else this.mode='rest'}
     else if(this.mode==='rest'){if(this.f>=112&&this.f<262)this.f=Math.min(this.drop>.5?244:262,this.f+dt*(this.f<172?130:this.drop>.5?150:70))}}
     // щит проседает, если вес идёт вниз слишком быстро; падает совсем, только когда правила в index.html решили, что вес брошен
     let tg=0;if(st&&st.phase==='down'&&st.cur)tg=st.cur.broke?1:cl((-M.v/Math.max(.1,st.cur.amp||st.ref)-1.7)/1.2)*.6;if(tg>.8)this.low=t;if((this.low&&t-this.low<.55&&this.mode!=='up'&&this.mode!=='rel')||(this.hurtT&&t-this.hurtT<.6))tg=1;this.drop+=(tg-this.drop)*(1-Math.exp(-dt*(tg>this.drop?11:3.2)));
     if(this.kick){this.av-=.55*this.kick;this.kick=0}this.av+=(-150*this.ang-13*this.av)*dt;this.ang+=this.av*dt;this.fade=Math.max(0,this.fade-dt*9)},
   // отражение снято отдельной камерой «из-под воды», поэтому стопы сходятся со своим отражением
-  mirror(R){const m=this.meta(),c=D.mCrop,one=(n,al)=>{const im=IM['m'+n];if(!im)return;R.save();R.globalAlpha=al;R.translate(300,GY);R.rotate(-this.ang);R.translate(-300,-GY);R.drawImage(im,c[0]+im.ox*2,c[1]+im.oy*2,im.width*2,im.height*2);R.restore()};if(this.fade>0&&this.last&&this.prev&&this.prev!==m){one(this.prev.n,this.fade);one(m.n,1-this.fade)}else one(m.n,1)},
+  mirror(R){this.sm=this.smooth();const m=this.meta(),c=D.mCrop,one=(n,al)=>{const im=IM['m'+n],bm=FR.get('m'+n);if(!im)return;R.save();R.globalAlpha=al;R.translate(300,GY);R.rotate(-this.ang);R.translate(-300,-GY);R.drawImage(bm||im,c[0]+im.ox*2,c[1]+im.oy*2,(bm||im).width*2,(bm||im).height*2);R.restore()},cur=al=>{if(!this.sm)return one(m.n,al);const r=SM.mir;R.save();R.globalAlpha=al;R.translate(300,GY);R.rotate(-this.ang);R.translate(-300,-GY);R.drawImage(SM.cv,0,SM.area[3],r.w/2,r.h/2,r.x+r.dx,r.y,r.w,r.h);R.restore()};if(this.fade>0&&this.last&&this.prev&&this.prev!==m){one(this.prev.n,this.fade);cur(1-this.fade)}else cur(1)},
   // нога встала, упор при ударе: всплеск там, где стопа
   wet(a,b){if(b<=a||b-a>12)return;for(const e of this.s?D.suSteps:D.steps)if(a<e.f&&b>=e.f&&now()-(e.t||-9)>.5){e.t=now();splash(e.x,e.y,e.k,e.n)}},
-  draw(t){const m=this.meta(),im=IM[m.n],c=D.heroCrop;this.last=m;const br=1+.0025*Math.sin(t*1.9),j=this.trem?this.trem*1.6:0,jx=j*Math.sin(t*71),jy=j*Math.sin(t*57);
-    const one=(im,al)=>{g.save();g.globalAlpha=al;g.translate(300+jx,GY+jy);g.rotate(this.ang);g.scale(1,br);g.translate(-300,-GY);put(im,c[0],c[1]);g.restore()};
-    if(this.fade>0&&this.prev&&this.prev!==m){one(IM[this.prev.n],1);one(im,1-this.fade)}else one(im,1);const L=this.s?D.su:this.f<172?D.heroBy.u:null;if(L){const i=near(L,this.f);for(const k of[1,2,4]){const q=L[i+k];if(q)IM[q.n].decode?.().catch(()=>{})}}}};
+  draw(t){const m=this.meta(),im=this.sm?0:IM[m.n],c=D.heroCrop;this.last=m;const br=1+.0025*Math.sin(t*1.9),j=this.trem?this.trem*1.6:0,jx=j*Math.sin(t*71),jy=j*Math.sin(t*57);
+    const one=(im,al)=>{g.save();g.globalAlpha=al;g.translate(300+jx,GY+jy);g.rotate(this.ang);g.scale(1,br);g.translate(-300,-GY);if(im===0){const A=SM.area;g.drawImage(SM.cv,0,0,A[2],A[3],c[0]+A[0],c[1]+A[1],A[2],A[3])}else{const bm=FR.get(im.nm);bm?g.drawImage(bm,c[0]+im.ox,c[1]+im.oy):put(im,c[0],c[1])}g.restore()};
+    if(this.fade>0&&this.prev&&this.prev!==m){one(IM[this.prev.n],1);one(im,1-this.fade)}else one(im,1);const L=this.sm?null:this.s?D.su:this.f<172?D.heroBy.u:null;if(L){const i=near(L,this.f);for(const k of[1,2,4]){const q=L[i+k];if(q)IM[q.n].decode?.().catch(()=>{})}}}};
 const guard={x:0,y:0,mode:'h',t0:0,ht:0,sx:0,sy:0,q:1,nv:0,fd:0,prv:null,
   // кадр по времени движения: в быстрых местах до 60 к/с, в медленных соседние кадры плавно перетекают
   fr(k,u){const s=k==='f'?2:st&&ok.g1?st.stage:0,T=D.gt[s+k],n=T.length,lp=k==='h';if(lp)u=((u%1.2)+1.2)%1.2;let a=0,b=n;while(b-a>1){const m=a+b>>1;T[m]<=u?a=m:b=m}const j=a+1<n?a+1:lp?0:a,gap=j===a?0:(j?T[j]:1.2)-T[a],w=gap?cl((u-T[a])/gap):0;return gap>.02?[k,s,a,j,w]:[k,s,w>.5?j:a,j,0]},
@@ -66,7 +91,7 @@ const guard={x:0,y:0,mode:'h',t0:0,ht:0,sx:0,sy:0,q:1,nv:0,fd:0,prv:null,
   step(dt,t){const s=st?st.stage:0,u=t-this.t0;let x=Math.sin(t*1.1+1)*8,y=Math.sin(t*2.6)*11;if(s===2){x+=26*Math.sin(t*1.7)*Math.sin(t*.9);y+=34+16*Math.sin(t*3.4)*Math.sin(t*1.3)}if(hero.s&&this.mode==='h'&&hero.mode!=='back'){const k=ss((hero.f-36)/20);x=mix(x,-62,k);y=mix(y,-8,k)}const bx=x,by=y;let sp=this.fr('h',t-this.ht);const home=()=>{this.mode='h';this.ht=t;sp=this.fr('h',0)};
     if(hero.mode==='rel'&&!this.pre){this.pre=1;if(hero.s)for(let i=0;i<8;i++)IM['gf_0'+i]?.decode?.().catch(()=>{});this.warm('x'+this.nv,s,0,5);if(s<2)this.warm('x'+this.nv,s+1,0,5);if(s===2)this.warm('f',2,0,5)}else if(hero.mode!=='rel')this.pre=0;
     if(this.mode==='h'&&st&&!st.over&&st.phase==='down'&&st.cur.attacked&&t>=this.nextRam-.42&&this.nextRam){this.mode='r';this.t0=t;this.q=1;this.hitDone=false}
-    if(this.mode==='r'){let u=(t-this.t0)*this.q;if(u>.42)u=.42+(t-this.t0-.42/this.q);const G=hero.meta().g,T=D.tip[s],tx=G[0]-(D.gAnchor[0]+T[0]),ty=G[1]-(D.gAnchor[1]+T[1]);const over=hero.drop>.62?-70:0;
+    if(this.mode==='r'){let u=(t-this.t0)*this.q;if(u>.42)u=.42+(t-this.t0-.42/this.q);const G=hero.at().g,T=D.tip[s],tx=G[0]-(D.gAnchor[0]+T[0]),ty=G[1]-(D.gAnchor[1]+T[1]);const over=hero.drop>.62?-70:0;
       if(u<.28){const k=ss(u/.28);x=mix(bx,58,k);y=mix(by,-14,k);sp=this.fr('r',u)}else if(u<.42){const k=((u-.28)/.14)**1.7;x=mix(58,tx+over,k);y=mix(-14,ty,k);sp=this.fr('r',u)}
       else{if(!this.hitDone){this.hitDone=true;const f=this.force;this.force=false;if(f)hero.drop=1;contact(f)}const k=ss((u-.42)/.42);x=mix(tx+over+20*Math.sin(cl((u-.42)/.2)*Math.PI),bx,k);y=mix(ty,by,k);sp=this.fr('r',u);if(k>=1){home();this.nextRam=t+[.28,.42,.85][s]+.42}}}
     else if(this.mode==='n'){const k=Math.exp(-u*5)*Math.sin(cl(u*6,0,3.1));x=bx+30*k;y=by+16*k;if(u>.9)this.mode='h'}
@@ -89,7 +114,7 @@ const guard={x:0,y:0,mode:'h',t0:0,ht:0,sx:0,sy:0,q:1,nv:0,fd:0,prv:null,
 const junk=[];let blackT=0,clinkT=0;
 function toss(k,x,y,vx,vy,g){{const L=junk.filter(p=>!p.out);if(L.length>17)L[0].out=1}junk.push({k,x,y,vx,vy,g:g||GY+(Math.random()<.35?rnd(-22,0):rnd(0,120)),a:rnd(0,12),w:rnd(14,34)*(Math.random()<.5?-1:1),r:rnd(0,6.28),b:0,q:0,s:Math.random()*2|0})}
 // сколько секунд вес ещё будет опускаться: путь идёт плавной волной, по пройденной доле и времени видно остаток
-const downLeft=t=>{const c=st.cur,q=cl((c.posTop-M.pos)/Math.max(.05,c.amp||st.ref),.02,.98),el=t-c.tDown;return el*(Math.PI/Math.acos(1-2*q)-1)};
+const downLeft=t=>{const c=st.cur,q=cl((c.posTop-M.see)/Math.max(.05,c.amp||st.ref),.02,.98),el=t-c.tDown;return el*(Math.PI/Math.acos(1-2*q)-1)};
 const thief={by:null,k:'h',l:0,u:0,q:1,bx:0,x:0,y:0,nextRam:0,can:null,sp:null,prv:null,fd:0,
   BK(){return D.V.back[0]-D.V.fwd[0]},
   reset(){Object.assign(this,{by:null,k:'h',l:0,u:0,q:1,bx:this.BK(),rx:0,x:this.BK(),y:0,nextRam:0,can:null,held:false,sp:null,prv:null,fd:0,jig:9,wk:'',gone:false})},
@@ -109,7 +134,7 @@ const thief={by:null,k:'h',l:0,u:0,q:1,bx:0,x:0,y:0,nextRam:0,can:null,sp:null,p
     if(this.can){const c=this.can;c.miss=true;c.fx=c.x;c.fy=c.y;c.t0=now();c.t1=Math.max(c.t1,c.t0+.14);return}
     this.miss=true;this.held=true;if(this.k==='t'&&this.u>.6&&this.u<.84){this.q=1.6;return}this.go('t',1.6,.70,20)},
   throwCan(t,T){const h=D.V.hand;this.held=false;this.can={t0:t,t1:t+T,fx:h[0]+this.x,fy:h[1],x:h[0]+this.x,y:h[1],miss:this.miss,a:0,by:this.by};this.miss=false},
-  flight(dt,t){const c=this.can;if(!c)return;const m=hero.meta(),G=m.g,tx=c.miss?m.e[0]+14:G[0]+16,ty=c.miss?m.e[1]+104:G[1]-10,T=c.t1-c.t0,k=cl((t-c.t0)/T);c.x=mix(c.fx,tx,k);c.y=mix(c.fy,ty,k)-1373*T*T*k*(1-k);c.a+=dt*28;
+  flight(dt,t){const c=this.can;if(!c)return;const m=hero.at(),G=m.g,tx=c.miss?m.e[0]+14:G[0]+16,ty=c.miss?m.e[1]+104:G[1]-10,T=c.t1-c.t0,k=cl((t-c.t0)/T);c.x=mix(c.fx,tx,k);c.y=mix(c.fy,ty,k)-1373*T*T*k*(1-k);c.a+=dt*28;
     if(k>=1){this.can=null;if(st.over&&!c.miss)return;if(c.miss){hero.drop=1;contact(true);toss('can',tx+8,ty,rnd(60,190),-rnd(120,260))}else{contact(false,c.by);toss('can',tx+10,ty,rnd(180,420),-rnd(260,480))}this.nextRam=t+[1.15,1.28,1.6][st.stage]}},
   step(dt,t){this.u+=dt*this.q;this.jig+=dt;const down=st.phase==='down'&&st.cur&&!st.over,BK=this.BK(),TC=1.24/1.3;
     const near=(hero.mode==='up'&&st.cur&&!st.cur.first&&prog()>.10)||hero.mode==='rel'; // герой замахнулся: подскакивает ближе, под молот
@@ -144,8 +169,8 @@ let foe=guard;
 function shadow(x,y,r,a){g.save();g.translate(x,y);g.scale(1,.13);const q=g.createRadialGradient(0,0,0,0,0,r);q.addColorStop(0,`rgba(4,8,12,${a})`);q.addColorStop(1,'rgba(4,8,12,0)');g.fillStyle=q;g.fillRect(-r,-r,2*r,2*r);g.restore()}
 // Спарк — общий для всех боёв (spark.js). Здесь только куда ему лететь. В первом повторе он подлетает к врагу, снимает заряд и несёт его к молоту
 const target=()=>{if(foe===guard)return[D.gAnchor[0]+guard.x-72,D.gAnchor[1]+guard.y-22];const s=thief.sp?thief.sp[0].s:[756,1294];return[s[0]+thief.x,s[1]]};
-const spk=mkSpark({floor:()=>GY,enemy:target,hammer:()=>hero.meta().h,home:[233,898],busy:()=>!!(st&&st.over),spark:(x,y)=>sparks(x,y,22,0),cue:k=>{X.cue(k==='grab'?'bot_charge':'bot_zap');if(k==='grab')foe.nudge()}});
-function spkStep(dt,t){spk.st=st;spk.M=M;const e=hero.meta().e[0]-28,sc=spk.scout();let K;
+const spk=mkSpark({floor:()=>GY,enemy:target,hammer:()=>hero.at().h,home:[233,898],busy:()=>!!(st&&st.over),spark:(x,y)=>sparks(x,y,22,0),cue:k=>{X.cue(k==='grab'?'bot_charge':'bot_zap');if(k==='grab')foe.nudge()}});
+function spkStep(dt,t){spk.st=st;spk.M=M;const e=hero.at().e[0]-28,sc=spk.scout();let K;
   if(sc)K=spk.fly();else if(st.phase==='down'&&st.cur&&!st.cur.first&&!st.over)K=[e-34,858,1,-.45,.10] /* выше поднятой решётки */;
   else if(hero.mode==='up'||hero.mode==='rel'){const p=cl(prog());K=[e+mix(4,30,p),mix(896,846,p),1,-.35,.05+.13*p]}
   else if(hero.mode==='hold')K=[e+6,862,1,-.5,.05];else K=[e+14*Math.sin(t*.37),898+10*Math.sin(t*.29+1),1,-.58+.1*Math.sin(t*.43),.06];
@@ -200,13 +225,13 @@ function drawFx(dt){for(const p of plates){if(!p.rest){p.vy+=2700*dt;p.x+=p.vx*d
   g.globalAlpha=1;g.globalCompositeOperation='lighter';g.lineCap='round';for(const p of fx)if(p.k===2){p.vy+=2744*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.y>p.g&&p.vy>0){p.a=9;continue}g.strokeStyle=`rgba(150,185,205,${(.35+p.r*.22)*(1-p.a/p.l)})`;g.lineWidth=p.r*1.5;g.beginPath();g.moveTo(p.x,p.y);g.lineTo(p.x+p.vx*.014,p.y+p.vy*.014);g.stroke()}
   for(const p of fx)if(!p.k){p.vy+=1700*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.y>GY){if(p.vy>420&&Math.random()<.25)water.ring(p.x,GY+rnd(-8,20),.02);p.y=GY;p.vy*=-.35;p.vx*=.6}const k=1-p.a/p.l;g.strokeStyle=`rgba(255,${120+110*k|0},${40+90*k*k|0},${k})`;g.lineWidth=1.5+2.6*k;g.beginPath();g.moveTo(p.x,p.y);g.lineTo(p.x-p.vx*.022,p.y-p.vy*.022);g.stroke()}g.globalCompositeOperation='source-over'}
 /* ---------- СОБЫТИЯ: рисуем здесь, считаем и озвучиваем в index.html ---------- */
-function impact(weak){const r=X.impact(weak);if(!r)return;const pw=r.pw,u=hero.s,h=u?hero.meta().h:D.heroBy.u[hero.idx(112)].h;
+function impact(weak){const r=X.impact(weak);if(!r)return;const pw=r.pw,u=hero.s,h=u?hero.at().h:D.heroBy.u[hero.idx(112)].h;
   if(pw<.5&&!r.kill){sparks(h[0]+18,h[1]+10,14,1);foe.nudge();return}
   if(u&&r.kill&&foe===guard){shake=26;burst(h[0]+34,h[1]-6);dust(h[0]+20,h[1]);for(let i=r.stage;i<2;i++)drop(i+1);guard.fly();return}
   shake=16*pw;sparks(h[0]+26,h[1]+16,Math.round((r.crit?80:46)*pw),1.5);dust(h[0]+30,h[1]+10);
   if(foe===guard){if(r.from<1&&r.stage>=1)drop(1);if(r.from<2&&r.stage>=2)drop(2)}spk.ev('hit',.7*pw);if(!r.kill&&(r.stage>r.from||r.crit))spk.ev(spk.tr++%2?'loop':'spin',1,.43);
   if(r.kill){foe.fall();spk.ev('spin',1,.5);spk.ev('hop',1,1.7);setTimeout(()=>{hero.pend=null;hero.mode='rest'},1000);return}foe.hit(foe===thief&&r.crit?1.15:pw)}
-function contact(forced,by){if(st.over&&!forced)return;const c=by||st.rep,m=hero.meta().g;
+function contact(forced,by){if(st.over&&!forced)return;const c=by||st.rep,m=hero.at().g;
   if(forced||(c&&c.broke&&!c.hurt)){hero.hurtT=now();hero.kick=2.6;shake=14;spk.ev('break');X.hurt(c);return}
   sparks(m[0],m[1],st.stage===2?10:22,-1);hero.kick=st.stage===2?.5:1;shake=Math.max(shake,st.stage===2?3:6);spk.ev('duck',st.stage===2?.6:1);X.block(c)}
 let lt=0,cw=0,chh=0;function frame(ms){requestAnimationFrame(frame);if(!D||!X||!cv.offsetParent&&!cv.getClientRects().length)return;st=X.st();if(!st)return;if(Math.abs(cv.clientWidth-cw)>1||Math.abs(cv.clientHeight-chh)>1){cw=cv.clientWidth;chh=cv.clientHeight;size()}const t=now(),dt=cl(t-lt||.016,.001,.05);lt=t;fps+=(1/dt-fps)*.03;
@@ -234,17 +259,18 @@ requestAnimationFrame(frame);
 let loading=null;const got={},ok={};
 const part=async(k,use)=>{for(;;)try{const d=await unpack(await getBin(k+'.bin?v='+FL[k][0],FL[k][1],n=>{got[k]=n}));await base;use(d);ok[k]=true;return}catch(e){if(!loading)return;console.warn(k,'докачивается:',e.message);await new Promise(r=>setTimeout(r,5000))}};
 let base=null;
+const flow=async()=>{for(let i=0;i<6;i++)try{const b=await getBin('flow_u.bin?v='+FL.flow_u[0],FL.flow_u[1]);await base;const c=D.mCrop,h=D.heroCrop;await SM.load(b,{x:c[0]-h[0],y:c[1],w:h[2],h:806,gy:2*GY-h[1],dx:h[0]});return}catch(e){if(!loading)return;console.warn('flow_u',e.message);await new Promise(r=>setTimeout(r,5000))}};
 function load(){return loading||(loading=(async()=>{
   base=(async()=>{const d=await unpack(await getBin('b0.bin?v='+FL.b0[0],FL.b0[1],n=>{got.b0=n}));
     d.all=d.heroBy;d.heroBy={};for(const k in d.all)d.heroBy[k]=d.all[k].filter((_,i,L)=>i%2===0||i===L.length-1);
     spk.info(d.spk);await spk.warm();D=d;VW=D.W;VH=D.H;GY=D.ground;water.init();hero.last=hero.meta();ok.b0=true})();
-  part('g0',()=>{});part('spark_u',d=>spk.lids(d.lids));part('v0',d=>{D.V=d.V});part('b1',()=>{D.heroBy=D.all});part('g1',()=>{});part('v1',()=>{});part('super',d=>{D.su=d.su;D.suSteps=d.suSteps;D.fly=d.fly});
+  part('g0',()=>{});flow();part('spark_u',d=>spk.lids(d.lids));part('v0',d=>{D.V=d.V});part('b1',()=>{D.heroBy=D.all});part('g1',()=>{});part('v1',()=>{});part('super',d=>{D.su=d.su;D.suSteps=d.suSteps;D.fly=d.fly});
   await base})().catch(e=>{loading=null;throw e}))}
 // сколько скачано из нужного для старта в этом месте
 const prog0=v=>{const e=v?'v0':'g0';return Math.min(.99,((got.b0||0)+(got[e]||0))/(FL.b0[1]+FL[e][1]))};
 async function unpack(all){const n=new DataView(all).getUint32(0,true),d=JSON.parse(new TextDecoder().decode(new Uint8Array(all,4,n))),L=d.files.filter(([name,x,y,o,len])=>!/^(s[po]_\d|lids)/.test(name)||spk.add(name,x,y,new Uint8Array(all,4+n+o,len)));
-  const one=async()=>{while(L.length){const [name,x,y,o,len]=L.shift();await new Promise((ok,no)=>{const i=new Image();i.onload=()=>{i.ox=x;i.oy=y;IM[name]=i;ok()};i.onerror=()=>no(Error(name));const b=new Uint8Array(all,4+n+o,len);i.src=URL.createObjectURL(new Blob([b],{type:b[0]===82?'image/webp':'image/avif'}))})}};
+  const one=async()=>{while(L.length){const [name,x,y,o,len]=L.shift();await new Promise((ok,no)=>{const i=new Image();i.onload=()=>{i.ox=x;i.oy=y;IM[name]=i;ok()};i.onerror=()=>no(Error(name));const b=new Uint8Array(all,4+n+o,len),B=new Blob([b],{type:b[0]===82?'image/webp':'image/avif'});if(/^m?(u|s\d|S)_/.test(name)){i.src_=B;i.nm=name}i.src=URL.createObjectURL(B)})}};
   await Promise.all(Array.from({length:8},one));return d}
 return{load,get ready(){return!!D},get sup(){return!!ok.super},get vor(){return!!ok.v0},get grd(){return!!ok.g0},prog:prog0,get thief(){return foe===thief},pick(v){foe=ok.v0&&(v||!ok.g0)?thief:guard},get fps(){return Math.round(fps)},init(x){X=x;M=x.M},reset(){if(!D)return;st=X.st();hero.reset();hero.last=hero.meta();foe.reset();spk.put(96,720);junk.length=0;blackT=0;fx.length=0;plates.length=0;shake=0},
-  go(m,weak){st=X.st();if(D)hero.go(m,weak)},down(t){foe.nextRam=t+.95},punish(){if(D)foe.strikeNow();else X.hurt(X.st().rep)},away(){foe.leave()},_:{hero,guard,thief,spk,junk,frame,water,splash,fx}}
+  go(m,weak){st=X.st();if(D)hero.go(m,weak)},down(t){foe.nextRam=t+.95},punish(){if(D)foe.strikeNow();else X.hurt(X.st().rep)},away(){foe.leave()},_:{hero,SM,FR,guard,thief,spk,junk,frame,water,splash,fx}}
 })();

@@ -78,7 +78,7 @@ function spray(p,n,v){n=Math.round(n*QS[QL]);for(let i=0;i<n&&drops.length<420;i
 const foot=k=>{const x=(k?.19:-.19)+S.col*.033;ring(x,.05,.10,true);splash([x,-.05,0],14,.9)};
 /* ---------- ДВИЖЕНИЕ ---------- */
 const left=()=>st.plan-st.reps-1; // сколько повторов останется после этого: последний приходится на крайнее положение машины
-const prog=()=>st&&st.cur?(M.pos-st.cur.p0)/st.ref:0;
+const prog=()=>st&&st.cur?(M.see-st.cur.p0)/st.ref:0;
 const flash=a=>{S.flash=now();S.amp=a};
 function film(){if(S.film)return;S.film=now();S.mode='film';flash(1.6);const v=D.v;S.vt=0;if(!v){S.film=-1;X.film();return}try{v.currentTime=0;const p=v.play();p&&p.catch(()=>{S.film=-1})}catch(e){S.film=-1}X.film()}
 function top(){S.rel=false;S.h=S.hTop=1;const r=X.impact(S.weak);if(r&&r.kill)return film();const c=D.cols[S.col];if(c.sh[1]>c.sh[0]){S.mode='shift';S.sf=0}}
@@ -92,7 +92,7 @@ function step(dt){
       const T=Math.min(.985,cl(prog()+Math.max(0,M.v)/st.ref*.05)*(first?.92:1));S.h+=cl((T-S.h)*(1-Math.exp(-dt*16)),-2.5*dt,5*dt);if(S.low&&S.h>.03){S.low=false;S.said=false;X.cue('car_creak',0,2.2);wheels(.10,16,.9);S.jerk=now()}S.hTop=S.h;if(!S.said&&S.h>.5){S.said=true;X.cue('climb_strain',0,st.fatigued?2:1.3);if(Math.random()<.5)X.cue('vor_scared',.35,.45)}}
     else if(!S.low){const c=st.rep;
       if(S.hard){S.vh+=16*dt;S.h-=S.vh*dt;if(S.h<=0){S.h=0;land(true)}}
-      else{const q=ph==='down'&&c?cl((c.posTop-M.pos)/Math.max(.05,c.amp||st.ref)):ph==='top'?0:1,T=S.hTop*(1-q);S.h+=cl((T-S.h)*(1-Math.exp(-dt*14)),-3.4*dt,0);if(S.h<.012){S.h=0;land(false)}}}
+      else{const q=ph==='down'&&c?cl((c.posTop-M.see)/Math.max(.05,c.amp||st.ref)):ph==='top'?0:1,T=S.hTop*(1-q);S.h+=cl((T-S.h)*(1-Math.exp(-dt*14)),-3.4*dt,0);if(S.h<.012){S.h=0;land(false)}}}
   }else{ // сдвиг вбок двумя шагами; если вес уже идёт вниз, шаги быстрее
     const c=D.cols[S.col],n=c.sh[1]-c.sh[0]+1,a=S.sf;S.sf+=dt*15*(S.hard?4:ph==='top'||up?1.15:2);for(const[f,k]of[[4,0],[8,1]])if(a<f&&S.sf>=f){X.cue('car_step',0,1.2);foot(k)}
     if(S.sf>=n){S.col++;S.mode='lift';S.h=S.hTop=c.cap/D.cols[S.col].cap}}
