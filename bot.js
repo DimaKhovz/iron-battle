@@ -2,7 +2,7 @@
    Done ведёт вес, робот бьёт сам, Спарка двигает телефон. Дождь, искры, разряды и мокрый пол рисует телефон. Правила боя — в index.html. */
 'use strict';
 window.Bot=(()=>{
-const FL=/*FL*/{"bot0":["aa92fb0a",4824223],"bot1":["7706c034",3818464],"bot2":["07ffe6ba",4443205],"bot3":["f5544e40",4341644],"bot4":["f8cc8ae0",2438996]}/*FL*/;
+const FL=/*FL*/{"spark_r":["ca00faf2",1670811],"bot0":["2f1fb615",4427277],"bot1":["7706c034",3818464],"bot2":["07ffe6ba",4443205],"bot3":["f5544e40",4341644],"bot4":["514f123c",2105336]}/*FL*/;
 const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),mix=(a,b,t)=>a+(b-a)*t,ss=x=>{x=cl(x);return x*x*(3-2*x)},now=()=>performance.now()/1000,rnd=(a,b)=>a+Math.random()*(b-a),PI2=6.2832;
 const cv=document.querySelector('#bot'),g=cv.getContext('2d',{alpha:false}),VW=1080,HZ=1023.7,FR=112.8,SH=61,SWK=.78;
 let D=null,X=null,M=null,st=null,sc=1,ox=0,oy=0,fps=60,ok={},SEQ={},T0=0,TS=1,slowT=0,shk=[],Z=1,PAN=0;
@@ -129,53 +129,15 @@ function pieces(q,top,dt,flip){for(const p of PZ){const L=p.L,end=p.t>=61;if(!fl
 const YN=8,PN=13,KP=[[-20,370,990,1,-.5,0],[3,365,980,1,-.5,0],[20,262,770,1,-.7,-.05],[40,196,612,1,-.55,.05],[60,205,636,1,-.5,.1]],
 KF=[[607,215,650,1,-.35,.16],[618,175,628,1,-.5,.05],[648,190,620,1,-.5,.1],[676,330,580,1,-.3,.22],[706,490,610,1,-.28,.34],[744,530,655,1.02,-.25,.42],[776,505,640,1.02,-.4,.38],[790,500,645,1.02,-.3,.4],[806,330,590,1,-.55,.05],[826,205,618,1,-.72,.14],[870,200,622,1,-.72,.12]];
 const path=(K,t)=>{let i=0;while(i<K.length-2&&K[i+1][0]<t)i++;const a=K[i],b=K[i+1],k=ss((t-a[0])/(b[0]-a[0]));return[1,2,3,4,5].map(c=>mix(a[c],b[c],k))};
-// ПЕРВЫЙ ПОВТОР (Дима, 02.01.2027): Done стоит, вес ведёт Спарка. Вверх — подлетает к роботу, наверху снимает заряд с катушки, вниз — несёт его к молоту
-const SC={k:0,got:0,t:0};
-const scout=()=>!!(st.cur&&st.cur.first&&st.cur.sure&&!st.cur.skip&&bot.k!=='f');
-const spk={x:370,y:990,vx:0,vy:0,yaw:-.98,pt:.1,roll:0,vr:0,E:[],lid:null,la:0,yi:3,pi:6,
-  reset(){Object.assign(this,{x:370,y:990,vx:0,vy:0,s:1,yaw:-.98,pt:.04,roll:-.05,vr:0,E:[],lid:null,la:0,yi:3,pi:6,po:null,pf:0,bl:now()+2,ax:0,ay:0,tr:0})},
-  fly(){const c=st.cur,m=bot.m().c,d=st.phase==='down',q=d?cl((c.posTop-M.pos)/Math.max(.05,c.amp||st.ref)):0,k=d?SC.k*(1-q):st.phase==='top'?1:1-Math.exp(-2.3*Math.max(0,prog())) /* свой путь игра ещё не знает: мягкая кривая, видно при любой амплитуде */,h=hero.meta().h;if(!d)SC.k=Math.max(SC.k,k);
-    const a=d?[h[0]+40,h[1]-150]:[196,614],b=[m[0]-118,m[1]-150],e=ss(k);if(!d&&k>.8&&!SC.got){SC.got=1;SC.t=tm;zap(m[0],m[1],.7);X.cue('bot_charge');this.ev('hit',.25)}
-    return[mix(a[0],b[0],e),mix(a[1],b[1],e)-95*Math.sin(Math.PI*e),1,d?-.75:-.18,d?-.16:.10+.22*k]},
-  // заряд: у катушки тянется к Спарку, потом едет с ним и уходит в молот
-  carry(q){if(!SC.got)return;const u=tm-SC.t,m=bot.m().c,h=hero.meta().h;if(scout()&&SC.got===1){if(u<.45&&Math.random()<.8)line(q,bolt(m[0],m[1],this.X,this.Y+26,.16,5),1.5,1.7*(1-u/.45));halo(q,this.X,this.Y+22,70,'b',.9);halo(q,this.X,this.Y+22,26,'c',.9);if(Math.random()<.35)line(q,bolt(this.X,this.Y+22,this.X+rnd(-46,46),this.Y+22+rnd(-30,46),.22,4),1.1,1.3)}
-    else if(SC.got===1&&!st.reps)SC.got=SC.k=0;else if(SC.got===1){SC.got=2;SC.t=tm;zap(h[0],h[1],.9);spark(h[0],h[1],26,0,1,.8);X.cue('bot_zap')}
-    if(SC.got===2){const z=tm-SC.t;if(z<.3)line(q,bolt(this.X,this.Y+22,h[0],h[1],.16,5),1.7,1.8*(1-z/.3));const a=st.reps<2?.55+.15*Math.sin(tm*21):Math.max(0,.55-(SC.o=(SC.o||0)+.01));halo(q,h[0],h[1],74,'b',a);if(a>.3&&Math.random()<.10)line(q,bolt(h[0],h[1],h[0]+rnd(-44,44),h[1]+rnd(-44,44),.22,4),1.1,1.2)}},
-  ev(k,a=1){this.E.push({k,a,t:now()});if(this.E.length>12)this.E.shift();if(k==='hit')this.vr+=2.2*a;if(k==='duck')this.vr+=.8*a},
-  step(dt,t){const u=t-T0;let K;
-    if(bot.k==='f'&&bot.t>=607.4)K=path(KF,bot.t);else if(scout())K=this.fly();else if(u<2.7)K=path(KP,-20+(u-.1)*30);
-    else if(bot.k==='f')K=bot.t>593?[215,650,1,-.35,.16]:bot.t>545?[138,732,1,-.45,0]:[195,630,1,-.4,-.1];
+// Спарк — общий для всех боёв (spark.js). Здесь только куда ему лететь. Первый повтор ведёт он: снимает заряд с катушки и несёт к молоту
+const spk=mkSpark({floor:()=>GY+14,enemy:()=>bot.m().c,hammer:()=>hero.meta().h,home:[196,614],busy:()=>bot.k==='f',flash:(x,y,a)=>zap(x,y,a),spark:(x,y)=>spark(x,y,26,0,1,.8),cue:k=>X.cue(k==='grab'?'bot_charge':'bot_zap')}),scout=()=>spk.scout();
+function spkStep(dt,t){const u=t-T0,f=bot.k==='f',T=bot.t;spk.st=st;spk.M=M;let K;
+    if(f&&T>=607.4)K=path(KF,T);else if(scout())K=spk.fly();else if(u<2.7)K=path(KP,-20+(u-.1)*30);
+    else if(f)K=T>593?[215,650,1,-.35,.16]:T>545?[138,732,1,-.45,0]:[195,630,1,-.4,-.1];
     else if(st.phase==='down'&&st.cur&&!st.cur.first||bot.k==='p')K=[170,706,1,-.45,.08];
     else if(hero.mode==='up'||hero.mode==='rel'){const p=cl(prog());K=[mix(205,266,p),mix(628,645,p),1,-.35,.05+.13*p]}
     else if(hero.mode==='hold')K=[205,625,1,-.5,.05];else K=[196+14*Math.sin(t*.37),614+10*Math.sin(t*.29+1),1,-.58+.1*Math.sin(t*.43),.06];
-    let tx=K[0]+10*Math.sin(t*1.41)+4*Math.sin(t*3.27+1),ty=K[1]+10*Math.sin(t*2.49+.5)+3*Math.sin(t*5.1),yw=K[3]-.48,pt=K[4]+.04,dx=0,dy=0,rl=-.04*Math.sin(t*1.8),spin=0,wide=0,hap=0,shut=0;
-    const w=bot.k==='f'&&bot.t>607?6.5:scout()?15:u<2.7?9:5.2,ax=w*w*(tx-this.x)-2*w*this.vx,ay=w*w*(ty-this.y)-2*w*this.vy;this.vx+=ax*dt;this.vy+=ay*dt;this.x+=this.vx*dt;this.y+=this.vy*dt;this.ax+=(ax-this.ax)*(1-Math.exp(-dt*9));
-    const kick=(q,c)=>{const z=q/c;return z>0?z*z*Math.exp(2-2*z):0};
-    for(const e of this.E){const q=(t-e.t)*30,a=e.a;
-      if(e.k==='hit'){const k=kick(q,6);dx-=42*a*k;dy-=24*a*k;pt-=.26*a*k;wide+=Math.exp(-(((q-3)/9)**2))}
-      if(e.k==='duck'){const k=kick(q,5);dx-=14*a*k;dy+=32*a*k;pt-=.1*a*k;shut+=.9*Math.exp(-(((q-1.5)/3.2)**2))}
-      if(e.k==='break'){const k=kick(q,8);dx-=34*k;dy-=22*k;wide+=q>4&&q<32?1:0}
-      if(e.k==='hop'){const k=kick(q,5);dx-=14*k;dy-=30*k;pt-=.3*k;wide+=q<12?1:0}
-      if(e.k==='loop'&&q<30){const a2=PI2*ss(q/30);dx+=58*Math.sin(a2);dy-=52*(1-Math.cos(a2));rl+=.3*Math.sin(a2)}
-      if(e.k==='spin'&&q<32){spin=PI2*ss(q/32);dy-=46*Math.sin(Math.PI*q/32)**2}
-      if((e.k==='loop'||e.k==='spin')&&q<42)hap=1}
-    this.E=this.E.filter(e=>t-e.t<1.6);if(bot.k==='f'){const T=bot.t;if(T>=548&&T<572)shut=1;if(T>535&&T<548)wide=1;if(T>786&&T<802)wide=1;if(T>818)hap=1;if(T>742&&T<775)rl+=.14*ss((T-742)/12)*(1-ss((T-766)/9))}
-    this.vr+=(-60*this.roll-7*this.vr)*dt;this.roll+=this.vr*dt;
-    this.pt+=(cl(pt+.00018*this.vx+.00005*this.ax,-.4,.56)-this.pt)*(1-Math.exp(-dt*12));this.yaw+=(yw-this.yaw)*(1-Math.exp(-dt*6));
-    this.X=this.x+dx;this.Y=this.y+dy;this.R=this.roll*.35+rl+cl(-.00006*this.vx,-.15,.15);this.spin=spin;
-    const yi=cl(Math.round((this.yaw+1.25)/.08),0,YN-1),pi=cl(Math.round((this.pt+.4)/.08),0,PN-1);
-    if(Math.abs(this.yaw+1.25-.08*this.yi)>.065&&yi!==this.yi||Math.abs(this.pt+.4-.08*this.pi)>.06&&pi!==this.pi){if(this.pf<=.3&&bm('sp_'+yi+'_'+String(pi).padStart(2,'0'))){this.po=[this.yi,this.pi];this.pf=1;this.yi=yi;this.pi=pi}}
-    this.pf=Math.max(0,this.pf-dt*11);
-    if(t>this.bl){this.bt=t;this.bl=t+rnd(1.8,4.2)}const b=t-(this.bt||0);let L=shut>.3?'x':wide>.3?'w':hap?'h':null;if(b<.16)L=b<.04||b>.12?'b':'x';
-    if(L!==this.lid){if(!L){this.la-=dt*14;if(this.la<=0)this.lid=null}else{this.lid=L;this.la=L==='b'||b<.16?1:.35}}else if(L)this.la=Math.min(1,this.la+dt*14)},
-  one(q,y,p,al){const n=y+'_'+String(p).padStart(2,'0'),f=bm('sp_'+n);if(!f)return false;const s=1/D.sps,[cx,cy]=D.sc;q.save();q.globalAlpha*=al;q.rotate((this.pt+.4-.08*p)*.8);q.drawImage(f.b,f.x-cx,f.y-cy,f.b.width*s,f.b.height*s);
-    if(this.lid&&this.la>0){const e=bm('s'+this.lid+'_'+n);if(e){q.globalAlpha*=this.la;q.drawImage(e.b,e.x-cx,e.y-cy,e.b.width*s,e.b.height*s)}}q.restore();return true},
-  draw(q,flip){q.save();q.translate(this.X,flip?2*(GY+14)-this.Y:this.Y);if(flip)q.scale(1,-1);q.rotate(this.R);
-    if(this.spin>.12&&this.spin<6.16&&F.has('so_00')){const k=this.spin/PI2*24,i=Math.floor(k)%24,j=(i+1)%24,w=k%1,s=1/D.sps,[cx,cy]=D.sc;for(const[z,o]of[[i,1],[j,w]]){const f=bm('so_'+String(z).padStart(2,'0'));if(f){q.globalAlpha=o;q.drawImage(f.b,f.x-cx,f.y-cy,f.b.width*s,f.b.height*s)}}}
-    else{if(this.pf>0&&this.po)this.one(q,this.po[0],this.po[1],1);this.one(q,this.yi,this.pi,this.pf>0&&this.po?1-this.pf:1)}q.restore()},
-  glow(q,t){if(this.spin>.5&&this.spin<5.6)return;const e=D.eye['sp_'+this.yi+'_'+String(this.pi).padStart(2,'0')],a=this.R+(this.pt+.4-.08*this.pi)*.8,dx=e[0]-D.sc[0],dy=e[1]-D.sc[1],x=this.X+dx*Math.cos(a)-dy*Math.sin(a),y=this.Y+dx*Math.sin(a)+dy*Math.cos(a),shut=this.lid==='x'?.25:1;
-    halo(q,x,y,30,'o',.5*shut);halo(q,x+13,y+12,20,'w',.45);
-    const c=bot.m().c,an=mix(Math.atan2(c[1]-y,c[0]-x),.25+this.pt,.35),L=230;q.save();q.translate(x+13,y+12);q.rotate(an);q.globalAlpha=.16;q.drawImage(BEAM,0,-44,L,88);q.restore()}};
+    spk.move(K,f&&T>607?6.5:scout()?15:u<2.7?9:5.2,t,dt,f?{shut:T>=548&&T<572?1:0,wide:T>535&&T<548||T>786&&T<802?1:0,hap:T>818?1:0,tilt:T>742&&T<775?.14*ss((T-742)/12)*(1-ss((T-766)/9)):0}:{})}
 /* ---------- СВЕТ ---------- */
 const mk=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'));return c};
 const HL={};for(const[k,c]of[['b','72,140,255'],['o','255,150,60'],['w','255,225,180'],['c','175,215,255']])HL[k]=mk(128,128,q=>{const r=q.createRadialGradient(64,64,0,64,64,64);for(let i=0;i<=10;i++)r.addColorStop(i/10,`rgba(${c},${(Math.exp(-i/10*4.2)-Math.exp(-4.2))/(1-Math.exp(-4.2))})`);q.fillStyle=r;q.fillRect(0,0,128,128)});
@@ -253,7 +215,7 @@ const SHD=mk(128,128,q=>{const r=q.createRadialGradient(64,64,0,64,64,64);for(le
 let lt=0,cw=0,ch=0,vis=false,rT=0,pst=null;
 function frame(){requestAnimationFrame(frame);if(!D||!X||!X.on())return;if(tick%15===0)vis=cv.getClientRects().length>0;if(!vis){tick=0;return}st=X.st();if(!st)return;if(Math.abs(cv.clientWidth-cw)>1||Math.abs(cv.clientHeight-ch)>1){cw=cv.clientWidth;ch=cv.clientHeight;size()}
   const t=now(),dt=cl(t-lt||.016,.001,.05);{const g=(t-lt)*1000;if(lt&&g<3000&&X.st()===pst){PF.n++;if(g>50)PF.long++;PF.worst=Math.max(PF.worst,g)}pst=st}lt=t;tm=t;tick++;plan();fps+=(1/dt-fps)*.03;if(!T0)T0=t;if(TS<1&&t>slowT)TS=Math.min(1,TS+dt*9);
-  hero.step(dt*(bot.k==='f'&&st.over&&bot.t<622?.55:1),t);bot.step(dt);bot.ahead();spk.step(dt,t);
+  hero.step(dt*(bot.k==='f'&&st.over&&bot.t<622?.55:1),t);bot.step(dt);bot.ahead();spkStep(dt,t);
   const f=bot.k==='f',T=bot.t,fl=f?flash(T):0;let cg=f?(T<556?mix(.42,1,ss((T-546)/8)):T<640?1-.4*ss((T-609)/31):.6*(1-ss((T-640)/150))):.12+.40*st.near+.10*(st.stage/2);if(f&&T>612&&T<800&&Math.sin(t*38)*Math.sin(t*15+1)>.35)cg*=.45;if(bot.bye)cg*=.35;bot.cg+=(cg-bot.cg)*(1-Math.exp(-dt*(f?24:4)));
   const u=t-T0;Z=1+.42*(1-ss((u-.5)/2.4))+(f?.05*ss((T-618)/70):0);const pan=f?-30*ss((T-640)/70):0;let sx=pan,sy=0;for(let i=shk.length-1;i>=0;i--){const[a,b]=shk[i],w=t-a;if(w>.7){shk.splice(i,1);continue}const k=b*Math.exp(-w*9);sx+=k*Math.sin(w*70+a);sy+=k*Math.cos(w*83+a)}
   const top=-oy/sc,bt=(cv.height-oy)/sc,cam=q=>{q.translate(540+sx,HZ+sy);q.scale(Z,Z);q.translate(-540,-HZ)};
@@ -262,7 +224,7 @@ function frame(){requestAnimationFrame(frame);if(!D||!X||!X.on())return;if(tick%
   g.save();cam(g);for(const p of D.gy)shadow(p[0],p[1]+2,74,.75);const m=bot.m().f;for(let i=0;i<m.length;i+=3)shadow(m[i],m[i+1]+2,i<6?80:100,.8*Math.exp(-m[i+2]*.09));
   pieces(g,false,dt);spk.draw(g);bot.draw(g);hero.draw(g);pieces(g,true,dt);
   if(fl>.03){g.globalCompositeOperation='lighter';g.globalAlpha=Math.min(.75,fl*.6);hero.draw(g);g.globalAlpha=Math.min(.6,fl*.5);spk.draw(g);g.globalAlpha=1;g.globalCompositeOperation='source-over'}
-  drawFx(g,dt);electric(g,t,dt);spk.carry(g);spk.glow(g,t);g.restore();g.globalCompositeOperation='source-over';g.globalAlpha=1;rainDraw(g,dt,fl,top,bt);
+  drawFx(g,dt);electric(g,t,dt);spk.carry(g);spk.glow(g,bot.m().c);g.restore();g.globalCompositeOperation='source-over';g.globalAlpha=1;rainDraw(g,dt,fl,top,bt);
   if(hero.hurtT&&t-hero.hurtT<.6){g.setTransform(1,0,0,1,0,0);const k=1-(t-hero.hurtT)/.6,q=g.createRadialGradient(cv.width/2,cv.height*.5,cv.width*.35,cv.width/2,cv.height*.5,cv.height*.6);q.addColorStop(0,'rgba(60,120,255,0)');q.addColorStop(1,`rgba(170,60,40,${.6*k})`);g.fillStyle=q;g.fillRect(0,0,cv.width,cv.height)}
   if(!st.over)gauge();pump()}
 // палочка справа: как в уличном бою
@@ -274,14 +236,16 @@ function gauge(){const d=cv.width/390,x=cv.width-17*d,h=cv.height*.17,y1=cv.heig
 requestAnimationFrame(frame);
 /* ---------- ЗАГРУЗКА: до старта нужен только bot0, остальное по порядку во время подхода (load.js) ---------- */
 let loading=null,base=null;
-function unpack(all){const n=new DataView(all).getUint32(0,true),d=JSON.parse(new TextDecoder().decode(new Uint8Array(all,4,n)));for(const[name,x,y,o,len]of d.files)if(!F.has(name))F.set(name,{x,y,d:new Uint8Array(all,4+n+o,len),b:null,w:0,u:0,r:-1,pin:name==='bg'||/^s[pwhxbo]_/.test(name)});return d}
-const part=async k=>{for(;;)try{const d=unpack(await getBin(k+'.bin?v='+FL[k][0],FL[k][1]));await base;Object.assign(SEQ,Object.fromEntries(Object.entries(d.seq).filter(([q])=>q!=='u')));ok['b'+k.slice(3)]=true;return}catch(e){console.warn(k,'докачивается:',e.message);await new Promise(r=>setTimeout(r,5000))}};
+function unpack(all){const n=new DataView(all).getUint32(0,true),d=JSON.parse(new TextDecoder().decode(new Uint8Array(all,4,n)));for(const[name,x,y,o,len]of d.files)if(/^(s[po]_|lids)/.test(name))spk.add(name,x,y,new Uint8Array(all,4+n+o,len));else if(!F.has(name))F.set(name,{x,y,d:new Uint8Array(all,4+n+o,len),b:null,w:0,u:0,r:-1,pin:name==='bg'});return d}
+const part=async k=>{for(;;)try{const d=unpack(await getBin(k+'.bin?v='+FL[k][0],FL[k][1]));await base;if(d.lids){spk.lids(d.lids);return}Object.assign(SEQ,Object.fromEntries(Object.entries(d.seq).filter(([q])=>q!=='u')));ok['b'+k.slice(3)]=true;return}catch(e){console.warn(k,'докачивается:',e.message);await new Promise(r=>setTimeout(r,5000))}};
 function load(onP=()=>{}){return loading||(loading=(async()=>{const k=FL.bot0;
   base=(async()=>{const d=unpack(await getBin('bot0.bin?v='+k[0],k[1],n=>onP(Math.min(.98,n/k[1]))));SEQ={...d.seq};GX=(d.gy[0][0]+d.gy[1][0])/2;GY=(d.gy[0][1]+d.gy[1][1])/2;
-    const first=['bg',SEQ.s0[SEQ.s0.length-1].n,SEQ.u[0].n,SEQ.i0[0].n,SEQ.i0[1].n,...[...F.keys()].filter(n=>/^sp_[2-4]_0[4-7]$/.test(n))];for(const n of first){const f=F.get(n);f.w=1}await Promise.all(first.map(async n=>{const f=F.get(n);f.b=await createImageBitmap(new Blob([f.d],{type:'image/avif'}));f.w=0;if(!f.pin){OPEN.set(n,f);mem+=f.b.width*f.b.height*4}}));
-    D=d;wet.init();onP(1)})();
-  await base;(async()=>{for(const q of['bot1','bot3','bot2','bot4'])await part(q)})()})().catch(e=>{loading=null;throw e}))}
+    const first=['bg',SEQ.s0[SEQ.s0.length-1].n,SEQ.u[0].n,SEQ.i0[0].n,SEQ.i0[1].n];for(const n of first){const f=F.get(n);f.w=1}await Promise.all(first.map(async n=>{const f=F.get(n);f.b=await createImageBitmap(new Blob([f.d],{type:'image/avif'}));f.w=0;if(!f.pin){OPEN.set(n,f);mem+=f.b.width*f.b.height*4}}));
+    spk.info(d.spk);await spk.warm();D=d;wet.init();onP(1)})();
+  await base;(async()=>{for(const q of['spark_r','bot1','bot3','bot2','bot4'])await part(q)})()})().catch(e=>{loading=null;throw e}))}
 return{bot:true,climb:false,thief:false,vor:false,load,get ready(){return!!D},get sup(){return!!ok.b3},get fps(){return Math.round(fps)},get perf(){return{frames:PF.n,long:PF.long,worst:Math.round(PF.worst),none:PF.none,sub:PF.sub,dec:PF.dec,decMs:PF.dec?Math.round(PF.decMs/PF.dec):0,decMax:Math.round(PF.decMax),mem:Math.round(mem/1e6),gb:GB}},init(x){X=x;M=x.M},pick(){},
-  reset(){if(!D)return;st=X.st();SC.k=SC.got=SC.o=0;hero.reset();bot.reset();spk.reset();PZ.length=fx.length=ARC.length=LIT.length=shk.length=0;grid=null;T0=0;TS=1;resKey='';Object.assign(PF,{n:0,late:0,none:0,sub:0,long:0,worst:0,dec:0,decMs:0,decMax:0})},
+  // ушли в другой бой: раскрытые кадры закрываем (что на экране — нет), сжатые остаются
+  free(){if(!D)return;resKey='';for(const[n,f]of[...OPEN])if(!held(f)){mem-=f.b.width*f.b.height*4;f.b.close();f.b=null;OPEN.delete(n)}},wake(){},
+  reset(){if(!D)return;st=X.st();hero.reset();bot.reset();spk.put(370,990);PZ.length=fx.length=ARC.length=LIT.length=shk.length=0;grid=null;T0=0;TS=1;resKey='';Object.assign(PF,{n:0,late:0,none:0,sub:0,long:0,worst:0,dec:0,decMs:0,decMax:0})},
   go(m,weak){st=X.st();if(D)hero.go(m,weak)},down(t){bot.nextRam=t+.95},finale,punish(){if(D)bot.strike();else X.hurt(X.st().rep)},away(){bot.bye=1},_:{hero,bot,spk,PZ,wet,F,OPEN,get SEQ(){return SEQ},get D(){return D},frame}}
 })();

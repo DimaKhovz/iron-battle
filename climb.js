@@ -175,6 +175,8 @@ async function rest(d,put){for(;;)try{
   return}catch(e){console.warn('подъём докачивается:',e.message);await new Promise(r=>setTimeout(r,5000))}}
 const nop=()=>{};
 return{climb:true,thief:false,sup:false,vor:false,load,get ready(){return!!D},get fps(){return Math.round(fps)},init(x){X=x;M=x.M},pick:nop,
+  // ушли в другой бой: раскрытые кадры закрываем, сжатые остаются — вернуться можно сразу
+  free(){if(!D)return;for(const b of fr.bmp.values())b.close();fr.bmp.clear()},wake(){if(D&&!fr.bmp.size)for(const i of[0,2])fr.need(i)},
   reset(){if(!D)return;st=X.st();Object.assign(S,{f:0,n:st.plan-5,mode:'hang',rel:false,go:false,hard:null,hurt:0,fade:0,film:0,vt:0,sag:0,sagV:0,flash:-9,par:0,pp:0});shake=0;view.reset();try{D.v.pause();D.v.currentTime=0}catch(e){}},
   go(m,weak){st=X.st();if(!D||S.mode==='film')return;if(m==='up'||m==='warm')S.rel=false;else if(m==='rel'){S.rel=true;S.weak=!!weak}},
   down:nop,punish(){if(!st||st.ended)return;if(!D){X.hurt(st.rep);return}S.hard=st.rep},away:nop,get q(){return QL},_:{S,fr,view,step,frame,ql(q){QL=q}}}

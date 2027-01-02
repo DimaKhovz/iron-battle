@@ -4,7 +4,7 @@
 'use strict';
 window.getBin=(()=>{
 const HANG=12000,TRIES=8,part={},wait=ms=>new Promise(r=>setTimeout(r,ms)),live=new Set();let place='guard';
-const ORDER={guard:['b0','g0','b1','g1','super','v0','v1'],thief:['b0','v0','b1','v1','super','g0','g1'],roof:['climb.','climb'],car:['car.','car'],bot:['bot0','bot1','bot3','bot2','bot4']};
+const ORDER={guard:['b0','g0','spark_u','b1','g1','super','v0','v1'],thief:['b0','v0','spark_u','b1','v1','super','g0','g1'],roof:['climb.','climb'],car:['car.','car'],bot:['bot0','spark_r','bot1','bot3','bot2','bot4']};
 const rank=url=>{const i=ORDER[place].findIndex(x=>url.startsWith(x));return i<0?9:i};
 const yields=url=>{const r=rank(url);for(const o of live)if(rank(o.url)<r)return true;return false};
 const settle=()=>{for(const o of live)if(o.ab&&yields(o.url)){o.gave=true;o.ab.abort()}};

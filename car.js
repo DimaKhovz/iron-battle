@@ -163,6 +163,8 @@ async function rest(d,put){for(;;)try{
   return}catch(e){console.warn('машина докачивается:',e.message);await new Promise(r=>setTimeout(r,5000))}}
 const nop=()=>{};
 return{climb:true,car:true,thief:false,sup:false,vor:false,load,get ready(){return!!D},get fps(){return Math.round(fps)},init(x){X=x;M=x.M},pick:nop,
+  // ушли в другой бой: раскрытые кадры закрываем, сжатые остаются — вернуться можно сразу
+  free(){if(!D)return;for(const b of fr.bmp.values())b.close();fr.bmp.clear()},wake(){if(D&&!fr.bmp.size)for(const i of[0,2,4])fr.need(i)},
   reset(){if(!D)return;st=X.st();Object.assign(S,{col:Math.max(0,D.cols.length-st.plan),h:0,hTop:0,vh:0,mode:'lift',sf:0,rel:false,hard:null,hurt:0,film:0,vt:0,flash:-9,dip:-9,sp:null,low:true,said:false,tight:false,jerk:-9,bump:-9});drops.length=0;try{D.v.pause();D.v.currentTime=0}catch(e){}},
   go(m,weak){st=X.st();if(!D||S.mode==='film')return;if(m==='up'||m==='warm')S.rel=false;else if(m==='rel'){if(S.mode==='shift'){const c=D.cols[S.col];S.col++;S.mode='lift';S.h=c.cap/D.cols[S.col].cap}S.rel=true;S.weak=!!weak}},
   down:nop,punish(){if(!st||st.ended)return;if(!D||S.low){X.hurt(st.rep);return}S.hard=st.rep;S.vh=2},away:nop,_:{S,fr,gpu,step,frame,where,get D(){return D}}}
